@@ -40,8 +40,21 @@ QStringList MacroEventRevision::validate() const {
 
 QStringList MacroEventQuery::validate() const {
     QStringList errors;
-    if (!providerId.trimmed().isEmpty() && providerId.trimmed().size() > 128)
+    if (providerId.trimmed().size() > 128)
         errors << QStringLiteral("providerId is too long");
+    if (geography.trimmed().size() > 128)
+        errors << QStringLiteral("geography is too long");
+    if (eventType.trimmed().size() > 128)
+        errors << QStringLiteral("eventType is too long");
+    if (status.has_value()) {
+        const int value = static_cast<int>(*status);
+        if (value < static_cast<int>(MacroEventStatus::Scheduled)
+            || value > static_cast<int>(MacroEventStatus::Delayed))
+            errors << QStringLiteral("status filter is invalid");
+    }
+    if (asOfUtc.has_value()
+        && (!asOfUtc->isValid() || asOfUtc->timeSpec() == Qt::LocalTime))
+        errors << QStringLiteral("asOfUtc must be a valid offset-aware timestamp");
     if (!fromUtc.isValid() || fromUtc.timeSpec() == Qt::LocalTime
         || !toUtc.isValid() || toUtc.timeSpec() == Qt::LocalTime)
         errors << QStringLiteral("query bounds must be valid offset-aware timestamps");
