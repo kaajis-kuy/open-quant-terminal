@@ -35,6 +35,7 @@ add_executable(open-quant-terminal
     src/core/data/CatalogData.h
     src/app/MainWindow.cpp
     src/app/MainWindow.h
+    src/app/ResearchChartWidget.h
     src/core/data/CanonicalData.cpp
     src/core/data/CanonicalData.h
     src/core/data/MacroEvent.cpp
@@ -116,6 +117,7 @@ if(OQT_BUILD_TESTS)
         tests/tst_main_window.cpp
         src/app/MainWindow.cpp
         src/app/MainWindow.h
+        src/app/ResearchChartWidget.h
         src/application/DataExplorerQueries.h
         src/application/MacroCalendarQuery.h
         src/core/data/MacroEvent.h
@@ -136,6 +138,24 @@ if(OQT_BUILD_TESTS)
     )
 
     add_test(NAME tst_main_window COMMAND tst_main_window)
+
+    add_executable(tst_research_chart_widget
+        tests/tst_research_chart_widget.cpp
+        src/app/ResearchChartWidget.h
+    )
+
+    target_link_libraries(tst_research_chart_widget
+        PRIVATE
+            Qt6::Test
+            Qt6::Widgets
+    )
+
+    target_include_directories(tst_research_chart_widget
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+
+    add_test(NAME tst_research_chart_widget COMMAND tst_research_chart_widget)
 
     add_executable(tst_explorer_csv_exporter
         tests/tst_explorer_csv_exporter.cpp

@@ -4,7 +4,7 @@
 
 - CMake 3.27 or newer
 - A C++20-capable compiler
-- Qt 6.8.x with the Qt Widgets module
+- Qt 6.8.x with the Qt Widgets, Network and SQL modules
 - Qt Test module when building tests
 - Ninja is recommended but not required
 
@@ -34,10 +34,27 @@ cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ~~~~
 
-The initial smoke test uses Qt's offscreen platform and does not require a display server.
+Qt UI tests use the offscreen platform in CI and do not require a display server. Provider client tests use local mock HTTP servers; persistence/integration tests use temporary SQLite databases. Ordinary CI does not require live provider credentials or network access.
 
-## Current scope
+## Current application workflows
 
-The Qt desktop shell now exposes initial Market Explorer and Economic Data Explorer read workflows through application query services. The application query boundary is wired to the existing separate SQLite stores by the composition root; UI widgets do not access provider clients or storage classes directly. Explorer queries currently require the stored provider/instrument/interval or provider/dataset identifiers. Both stores expose bounded SQL-backed pagination (LIMIT/OFFSET) with deterministic ordering and has-more metadata; the first page selects the newest data and returns each page in ascending display order. Page sizes are limited to 1..5,000 rows.
+The Qt desktop shell exposes three navigable research areas:
 
-Yahoo Finance and FRED ingestion/refresh foundations remain available through their existing services. The first explorer iteration is read-only: in-screen refresh controls, progress/cancellation presentation, charts, and provider/catalog discovery remain follow-up R1 work. Tests use deterministic fixtures and temporary SQLite databases; CI does not require live provider credentials or network access.
+- **Market Explorer:** select a locally stored instrument/interval, query bounded OHLCV pages, inspect a candlestick/volume chart and table, apply typed filters/sorts, export CSV, and refresh/cancel when the configured provider is available.
+- **Economic Data Explorer:** select a locally stored dataset, query bounded observation pages, inspect a time-series chart and table, apply typed filters/sorts, export CSV, and refresh/cancel when the configured provider is available.
+- **Macro Calendar:** inspect persisted macro events using effective revisions, an as-of cutoff, date/provider/geography/event-type/status filters and bounded paging. This workflow is read-only and does not call a live macro-event provider.
+
+Market and Economic data use separate SQLite databases. The composition root owns providers, refresh services and stores; UI widgets consume application query/read models and the refresh-task interface rather than calling providers or SQLite directly. Both explorers display source attribution, retrieval time and data-quality status when supplied by the canonical record. Missing values remain missing rather than being coerced to zero.
+
+The Market and Economic catalog selectors currently enumerate locally persisted instrument/dataset records and support pagination. User-facing catalog search and provider capability/coverage presentation are follow-up Batch 4 work; the current selectors do not imply remote provider discovery.
+
+## Shared chart component
+
+Market candles and economic observations are rendered by the reusable `oqt::app::ResearchChartWidget`. It is a presentation component only: it accepts canonical data vectors, performs no storage/provider/network access, and can be embedded by future research views or dashboard tiles. Its data-state contract is covered by `tst_research_chart_widget`.
+
+## Scope and verification boundaries
+
+- No live trading, order submission, custody or broker-account workflow is included.
+- No background market polling is implied by the refresh controls.
+- Provider access, attribution, terms, rate limits and redistribution rights must be checked before adding new external data sources.
+- The full-feature baseline is developed first. X230 performance profiling and Lite Edition resource tuning are deferred until the release-candidate stage after Batch 6.
