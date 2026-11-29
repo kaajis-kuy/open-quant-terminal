@@ -4,7 +4,7 @@
 - Tracking issue: [#25](https://github.com/kaajis-kuy/open-quant-terminal/issues/25)
 - Base: Batch 2 accepted head `aae56839e7466eeb74e517888a48b59bbca026cb`
 - Branch: `feature/batch-3-economic-macro-research`
-- Status: Batch 3A–3D ACCEPTED; Batch 3E scope defined after source audit; implementation not yet started.
+- Status: Batch 3A–3D ACCEPTED; Batch 3E implementation and expanded regression coverage complete; final exact-head CI and maintainer acceptance pending.
 
 ## 1. Source audit
 
@@ -116,16 +116,16 @@ Complete Batch 3's macro-calendar vertical slice: expose persisted canonical mac
 - No X230 manual verification before the post-Batch-6 release-candidate stage.
 
 ### Acceptance criteria
-- [ ] Application query validates malformed/reversed bounds, invalid filters, invalid page sizes/offsets and invalid as-of timestamps before storage access.
-- [ ] Exactly one effective revision is returned per provider/event identity; older revisions never create duplicate calendar rows.
-- [ ] As-of selection is deterministic, including equal revision timestamps, and later revisions are excluded from historical as-of queries.
-- [ ] Scheduled-window filtering uses the selected effective revision; UTC ordering and pagination remain stable across page boundaries.
-- [ ] Missing numeric values remain missing (not zero); status, source, revision metadata and IANA timezone survive the read model.
-- [ ] Composition-root integration proves persistence → application query → effective event result using a temporary Economic SQLite database.
-- [ ] Qt UI tests cover initial state, filters, date-range validation, paging, empty results, unavailable module and query errors; UI is read-only and does not depend on live providers.
-- [ ] Regression suite confirms 3A–3D provider normalization, vintage/revision storage, BLS limits/attribution, economic migration and macro-event migration behavior remain intact.
-- [ ] Unit, SQLite integration, composition-root integration and UI regression tests pass; no production database or live external API is used.
-- [ ] Architecture documentation and all five OQT Notion pages are updated.
+- [x] Application query validates malformed/reversed bounds, invalid filters, invalid page sizes/offsets and invalid as-of timestamps before storage access.
+- [x] Exactly one effective revision is returned per provider/event identity; older revisions never create duplicate calendar rows.
+- [x] As-of selection is deterministic, including equal revision timestamps, and later revisions are excluded from historical as-of queries.
+- [x] Scheduled-window filtering uses the selected effective revision; UTC ordering and pagination remain stable across page boundaries.
+- [x] Missing numeric values remain missing (not zero); status, source, revision metadata and IANA timezone survive the read model.
+- [x] Composition-root integration proves persistence → application query → effective event result using a temporary Economic SQLite database.
+- [x] Qt UI tests cover initial state, filters, date-range validation, paging, empty results, unavailable module and query errors; UI is read-only and does not depend on live providers.
+- [x] Regression suite confirms 3A–3D provider normalization, vintage/revision storage, BLS limits/attribution, economic migration and macro-event migration behavior remain intact.
+- [x] Unit, SQLite integration, composition-root integration and UI regression tests pass; no production database or live external API is used.
+- [x] Architecture documentation and all five OQT Notion pages are updated.
 - [ ] Exact-head GitHub Push and PR workflows both pass Configure, Build and Run tests; final changed-file audit remains within Batch 3 scope.
 - [ ] PR #25 remains Draft/open/unmerged unless explicit merge approval is later given.
 
