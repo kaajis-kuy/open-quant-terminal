@@ -23,6 +23,7 @@ public:
 
     [[nodiscard]] QString providerId() const override;
     [[nodiscard]] bool isBusy() const override;
+    [[nodiscard]] QString lastError() const;
     [[nodiscard]] bool discoverDatasets(
         const oqt::application::EconomicDatasetDiscoveryRequest& request,
         DiscoveryCompletion completion) override;
@@ -39,6 +40,7 @@ private:
     QString m_activeRequestId;
     FetchCompletion m_fetchCompletion;
     bool m_cancelRequested = false;
+    QString m_lastError;
 };
 
 } // namespace oqt::providers
