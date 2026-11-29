@@ -704,6 +704,10 @@ private slots:
         marketFirst->setChecked(true);
         QVERIFY(!market->isColumnHidden(0));
         QVERIFY(!economic->isColumnHidden(0));
+        economicFirst->setChecked(false);
+        QVERIFY(economic->isColumnHidden(0));
+        QVERIFY(!market->isColumnHidden(0));
+        economicFirst->setChecked(true);
 
         market->setRowCount(4);
         for (int row = 0; row < 4; ++row)
@@ -711,6 +715,14 @@ private slots:
         QItemSelection range(market->model()->index(1, 0), market->model()->index(3, 0));
         market->selectionModel()->select(range, QItemSelectionModel::Select | QItemSelectionModel::Rows);
         QCOMPARE(market->selectionModel()->selectedRows().size(), 3);
+
+        economic->setRowCount(3);
+        for (int row = 0; row < 3; ++row)
+            economic->setItem(row, 0, new QTableWidgetItem(QString::number(row)));
+        QItemSelection economicRange(economic->model()->index(0, 0), economic->model()->index(1, 0));
+        economic->selectionModel()->select(economicRange,
+            QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        QCOMPARE(economic->selectionModel()->selectedRows().size(), 2);
     }
 
     void window_starts_in_ready_state() {
