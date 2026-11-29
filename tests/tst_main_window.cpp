@@ -580,6 +580,85 @@ private slots:
         QCOMPARE(market.specification(200, 0).filters.size(), 2);
     }
 
+    void paginationRetainsLastAppliedFilterSpecifications() {
+        QVector<oqt::application::ExplorerQuerySpecification> marketSpecs;
+        QVector<oqt::application::ExplorerQuerySpecification> economicSpecs;
+        oqt::application::MarketExplorerQuery::SpecificationLoader marketLoader =
+            [&marketSpecs](const QString& provider, const QString& instrument,
+                           const QString& interval,
+                           const oqt::application::ExplorerQuerySpecification& specification,
+                           QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
+                marketSpecs.append(specification);
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = provider;
+                series.instrumentId = instrument;
+                series.interval = interval;
+                oqt::data::CanonicalMarketBar bar;
+                bar.timestamp = QDateTime::fromString(QStringLiteral("2026-01-01T00:00:00Z"), Qt::ISODate);
+                bar.open = 1.0; bar.high = 2.0; bar.low = 0.5; bar.close = 1.5;
+                series.bars.append(bar);
+                return oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                    series, specification.offset == 0, specification.offset, specification.pageSize};
+            };
+        oqt::application::EconomicDataExplorerQuery::SpecificationLoader economicLoader =
+            [&economicSpecs](const QString& provider, const QString& dataset,
+                             const oqt::application::ExplorerQuerySpecification& specification,
+                             QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
+                economicSpecs.append(specification);
+                oqt::data::CanonicalDataset data;
+                data.providerId = provider;
+                data.datasetId = dataset;
+                oqt::data::CanonicalObservation observation;
+                observation.providerId = provider;
+                observation.datasetId = dataset;
+                observation.seriesId = dataset;
+                observation.period = QDate(2026, 1, 1);
+                observation.value = 1.0;
+                data.observations.append(observation);
+                return oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                    data, specification.offset == 0, specification.offset, specification.pageSize};
+            };
+
+        oqt::application::MarketExplorerQuery marketQuery(marketLoader);
+        oqt::application::EconomicDataExplorerQuery economicQuery(economicLoader);
+        MainWindow window(&marketQuery, &economicQuery);
+
+        auto* marketField = window.findChild<QComboBox*>("marketFilterField");
+        auto* marketOperator = window.findChild<QComboBox*>("marketFilterOperator");
+        auto* marketValue = window.findChild<QLineEdit*>("marketFilterValue");
+        auto* economicField = window.findChild<QComboBox*>("economicFilterField");
+        auto* economicOperator = window.findChild<QComboBox*>("economicFilterOperator");
+        auto* economicValue = window.findChild<QLineEdit*>("economicFilterValue");
+        QVERIFY(marketField && marketOperator && marketValue);
+        QVERIFY(economicField && economicOperator && economicValue);
+
+        marketField->setCurrentIndex(4); // Close
+        marketOperator->setCurrentIndex(4); // Greater than
+        marketValue->setText(QStringLiteral("200"));
+        economicField->setCurrentIndex(0); // Series ID
+        economicOperator->setCurrentIndex(6); // Contains
+        economicValue->setText(QStringLiteral("GDP"));
+
+        window.findChild<QPushButton*>("loadMarketSeriesButton")->click();
+        window.findChild<QPushButton*>("loadEconomicDatasetButton")->click();
+        QCOMPARE(marketSpecs.size(), 1);
+        QCOMPARE(economicSpecs.size(), 1);
+
+        // Editing controls without Apply must not silently change the active
+        // query when the user moves to the next data page.
+        marketValue->setText(QStringLiteral("500"));
+        economicValue->setText(QStringLiteral("CPI"));
+        window.findChild<QPushButton*>("marketTableNextButton")->click();
+        window.findChild<QPushButton*>("economicTableNextButton")->click();
+
+        QCOMPARE(marketSpecs.size(), 2);
+        QCOMPARE(economicSpecs.size(), 2);
+        QCOMPARE(marketSpecs.last().offset, qint64(200));
+        QCOMPARE(economicSpecs.last().offset, qint64(200));
+        QCOMPARE(marketSpecs.last().filters.first().value, QStringLiteral("200"));
+        QCOMPARE(economicSpecs.last().filters.first().value, QStringLiteral("GDP"));
+    }
+
     void window_starts_in_ready_state() {
         MainWindow window;
 
