@@ -19,6 +19,13 @@ YahooClient::YahooClient(QNetworkAccessManager* manager, QObject* parent,
       m_timeoutMs(timeoutMs > 0 ? timeoutMs : 15000) {
     m_retryPolicy.perAttemptTimeoutMs = m_timeoutMs;
     m_retryTimer.setSingleShot(true);
+    m_attemptTimer.setSingleShot(true);
+    m_deadlineTimer.setSingleShot(true);
+    connect(&m_attemptTimer, &QTimer::timeout, this, &YahooClient::handleAttemptTimeout);
+    connect(&m_deadlineTimer, &QTimer::timeout, this, [this] {
+        if (m_busy) complete({}, 0, QStringLiteral("Yahoo Finance total request deadline exceeded"),
+                             QStringLiteral("deadline_exceeded"));
+    });
     connect(&m_retryTimer, &QTimer::timeout, this, [this] {
         if (m_busy && !m_reply) {
             if (remainingDeadlineMs() <= 0) {
@@ -64,6 +71,7 @@ bool YahooClient::fetchChart(YahooChartRequest request, QString requestId) {
     m_diagnostics.requestId = m_requestId;
     m_busy = true;
     m_totalClock.start();
+    m_deadlineTimer.start(m_retryPolicy.totalDeadlineMs);
     startAttempt();
     return true;
 }
@@ -90,10 +98,12 @@ void YahooClient::startAttempt() {
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       QStringLiteral("OpenQuantTerminal/0.1"));
     request.setRawHeader("Accept", "application/json");
-    request.setTransferTimeout(std::min(m_retryPolicy.perAttemptTimeoutMs, remaining));
+    const int attemptTimeout = std::min(m_retryPolicy.perAttemptTimeoutMs, remaining);
+    request.setTransferTimeout(attemptTimeout);
 
     QPointer<QNetworkReply> reply = m_manager->get(request);
     m_reply = reply;
+    m_attemptTimer.start(attemptTimeout);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         if (reply) handleReply(reply.data());
     });
@@ -108,6 +118,8 @@ int YahooClient::remainingDeadlineMs() const {
 void YahooClient::cancel() {
     if (!m_busy) return;
     m_retryTimer.stop();
+    m_attemptTimer.stop();
+    m_deadlineTimer.stop();
     QPointer<QNetworkReply> reply = m_reply;
     m_reply = nullptr;
     if (reply) reply->abort();
@@ -143,7 +155,8 @@ int YahooClient::parseRetryAfter(const QByteArray& value) {
     const qlonglong seconds = trimmed.toLongLong(&ok);
     if (ok) {
         if (seconds < 0) return -1;
-        return static_cast<int>(std::min<qlonglong>(seconds * 1000, 24LL * 60 * 60 * 1000));
+        constexpr qlonglong maxMs = 24LL * 60 * 60 * 1000;
+        return static_cast<int>(seconds > maxMs / 1000 ? maxMs : seconds * 1000);
     }
     const QDateTime date = QDateTime::fromString(QString::fromLatin1(trimmed),
                                                  Qt::RFC2822Date).toUTC();
@@ -174,12 +187,12 @@ void YahooClient::handleReply(QNetworkReply* reply) {
         return;
     }
 
+    m_attemptTimer.stop();
     m_reply = nullptr;
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QByteArray payload = reply->readAll();
     const auto networkError = reply->error();
     const QString networkErrorText = safeNetworkError(networkError);
-    const QString rawErrorText = reply->errorString();
     const int retryAfterMs = parseRetryAfter(reply->rawHeader("Retry-After"));
     const bool hasRetryAfter = !reply->rawHeader("Retry-After").isEmpty();
     reply->deleteLater();
@@ -198,7 +211,6 @@ void YahooClient::handleReply(QNetworkReply* reply) {
         error = QStringLiteral("Yahoo Finance transport failure (%1)").arg(networkErrorText);
         errorClass = networkErrorText;
         retryable = isRetryableNetworkError(networkError);
-        Q_UNUSED(rawErrorText);
     } else if (status < 200 || status >= 300) {
         error = status == 0 ? QStringLiteral("Yahoo Finance returned no HTTP status")
                             : QStringLiteral("Yahoo Finance HTTP %1").arg(status);
