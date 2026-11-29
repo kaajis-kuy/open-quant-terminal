@@ -3,6 +3,7 @@
 #include <QMainWindow>
 
 #include "application/ExplorerQuerySpecification.h"
+#include "app/ResearchChartWidget.h"
 
 
 namespace oqt::providers { struct AdapterResult; }
@@ -24,7 +25,6 @@ class QTableWidget;
 class QPushButton;
 class QProgressBar;
 class QDateEdit;
-class OqtChartWidget;
 namespace oqt::app { class ExplorerFilterPanel; }
 
 class MainWindow final : public QMainWindow {
@@ -110,7 +110,7 @@ private:
     qint64 m_marketTableOffset = 0;
     bool m_marketTableHasMore = false;
     QLabel* m_marketSummary = nullptr;
-    OqtChartWidget* m_marketChart = nullptr;
+    oqt::app::ResearchChartWidget* m_marketChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_marketActiveSpecification;
     QString m_marketActiveProvider;
@@ -133,7 +133,7 @@ private:
     qint64 m_economicTableOffset = 0;
     bool m_economicTableHasMore = false;
     QLabel* m_economicSummary = nullptr;
-    OqtChartWidget* m_economicChart = nullptr;
+    oqt::app::ResearchChartWidget* m_economicChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_economicFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_economicActiveSpecification;
     QString m_economicActiveProvider;
