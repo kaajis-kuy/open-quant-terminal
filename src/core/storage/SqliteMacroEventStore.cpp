@@ -75,7 +75,7 @@ bool SqliteMacroEventStore::upsertRevision(
     query.addBindValue(isoUtc(event.scheduledAt)); query.addBindValue(event.timeZoneId);
     query.addBindValue(event.actualReleaseAt.has_value() ? isoUtc(*event.actualReleaseAt) : QString());
     const auto bindOptional = [&query](const std::optional<double>& value) {
-        query.addBindValue(value.has_value() ? QVariant(*value) : QVariant(QVariant::Double));
+        query.addBindValue(value.has_value() ? QVariant(*value) : QVariant());
     };
     bindOptional(event.actualValue); bindOptional(event.previousValue); bindOptional(event.forecastValue);
     query.addBindValue(event.unit); query.addBindValue(static_cast<int>(event.status));

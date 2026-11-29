@@ -3,8 +3,12 @@
 #include "core/storage/SqliteMacroEventStore.h"
 #include "core/services/MacroEventIngestionService.h"
 
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QtTest>
+
+#include <limits>
 
 using namespace oqt::data;
 using namespace oqt::storage;
@@ -30,6 +34,39 @@ private:
         event.revisedAt = QDateTime::fromString(QStringLiteral("2026-11-29T12:00:00Z"), Qt::ISODate);
         return event;
     }
+
+    static bool createVersion2Fixture(const QString& path, QString* error) {
+        const QString connectionName = QStringLiteral("macro-event-v2-fixture");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            db.setDatabaseName(path);
+            if (!db.open()) {
+                if (error) *error = db.lastError().text();
+                return false;
+            }
+            QSqlQuery query(db);
+            const QStringList statements = {
+                QStringLiteral("PRAGMA foreign_keys = ON"),
+                QStringLiteral("CREATE TABLE economic_datasets (provider_id TEXT NOT NULL,dataset_id TEXT NOT NULL,schema_version TEXT NOT NULL,source_url TEXT NOT NULL,attribution_id TEXT NOT NULL,provider_release TEXT NOT NULL DEFAULT '',provider_vintage TEXT NOT NULL DEFAULT '',retrieved_at TEXT NOT NULL,quality_status INTEGER NOT NULL,is_partial INTEGER NOT NULL,is_truncated INTEGER NOT NULL,missing_value_counts TEXT NOT NULL,warnings TEXT NOT NULL,next_page_cursor TEXT NOT NULL,PRIMARY KEY(provider_id,dataset_id))"),
+                QStringLiteral("CREATE TABLE economic_observations (provider_id TEXT NOT NULL,dataset_id TEXT NOT NULL,series_id TEXT NOT NULL,period TEXT NOT NULL,realtime_start TEXT NOT NULL DEFAULT '',realtime_end TEXT NOT NULL DEFAULT '',value REAL NULL,unit TEXT NOT NULL,frequency TEXT NOT NULL,geography TEXT NOT NULL,seasonal_adjustment TEXT NOT NULL,measure_type TEXT NOT NULL,currency TEXT NOT NULL,base_currency TEXT NOT NULL,quote_currency TEXT NOT NULL,scale_multiplier REAL NOT NULL,denominator TEXT NOT NULL,PRIMARY KEY(provider_id,dataset_id,series_id,period,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator,realtime_start,realtime_end),FOREIGN KEY(provider_id,dataset_id) REFERENCES economic_datasets(provider_id,dataset_id) ON DELETE CASCADE)"),
+                QStringLiteral("INSERT INTO economic_datasets VALUES('fixture','series','1.0','','','','','2026-11-29T00:00:00.000Z',0,0,0,'{}','[]','')"),
+                QStringLiteral("INSERT INTO economic_observations VALUES('fixture','series','GDP','2026-01-01','','',1.0,'index','','','','','','','',1.0,'')"),
+                QStringLiteral("PRAGMA user_version = 2")
+            };
+            for (const QString& statement : statements) {
+                if (!query.exec(statement)) {
+                    if (error) *error = query.lastError().text();
+                    db.close();
+                    return false;
+                }
+            }
+            db.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+        if (error) error->clear();
+        return true;
+    }
+
 private slots:
     void validatesRequiredIdentityTimezoneAndFiniteValues() {
         auto event = fixture(QStringLiteral("r1"), 3.2);
@@ -39,50 +76,61 @@ private slots:
         event = fixture(QStringLiteral("r1"), std::numeric_limits<double>::infinity());
         QVERIFY(!event.validate().isEmpty());
     }
+
     void migrationPreservesEconomicRowsAndAddsEventSchema() {
-        QTemporaryDir dir; QVERIFY(dir.isValid());
-        const QString path = dir.filePath(QStringLiteral("economic.sqlite"));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("economic-v2.sqlite"));
+        QString error;
+        QVERIFY2(createVersion2Fixture(path, &error), qPrintable(error));
+
         {
-            SqliteCanonicalDatasetStore legacy(path);
-            QString error; QVERIFY2(legacy.open(&error), qPrintable(error));
-            CanonicalDataset dataset; dataset.providerId="fixture"; dataset.datasetId="series";
-            dataset.provenance.retrievedAt = QDateTime::fromString("2026-11-29T00:00:00Z", Qt::ISODate);
-            CanonicalObservation observation; observation.providerId="fixture"; observation.datasetId="series";
-            observation.seriesId="GDP"; observation.period=QDate(2026,1,1); observation.value=1.0;
-            observation.unit="index"; dataset.observations.append(observation);
-            QVERIFY2(legacy.upsertDataset(dataset,nullptr,&error),qPrintable(error));
+            SqliteCanonicalDatasetStore migrated(path);
+            QVERIFY2(migrated.open(&error), qPrintable(error));
+            const auto restored = migrated.loadDataset(QStringLiteral("fixture"), QStringLiteral("series"), &error);
+            QVERIFY2(restored.has_value(), qPrintable(error));
+            QCOMPARE(restored->observations.size(), qsizetype(1));
+            QCOMPARE(restored->observations.first().seriesId, QStringLiteral("GDP"));
+            QCOMPARE(restored->observations.first().value.value_or(0.0), 1.0);
         }
-        {
-            SqliteCanonicalDatasetStore migrated(path); QString error;
-            QVERIFY2(migrated.open(&error),qPrintable(error));
-            const auto restored=migrated.loadDataset("fixture","series",&error);
-            QVERIFY2(restored.has_value(),qPrintable(error));
-            QCOMPARE(restored->observations.size(),qsizetype(1));
-        }
-        SqliteMacroEventStore events(path); QString error;
-        QVERIFY2(events.open(&error),qPrintable(error));
-        QSqlQuery version;
-        QVERIFY(events.upsertRevision(fixture("r1",3.2),&error));
+
+        SqliteMacroEventStore events(path);
+        QVERIFY2(events.open(&error), qPrintable(error));
+        QVERIFY(events.upsertRevision(fixture(QStringLiteral("r1"), 3.2), &error));
     }
+
     void retainsRevisionsAndUpsertsIdempotently() {
-        QTemporaryDir dir; QVERIFY(dir.isValid());
-        const QString path=dir.filePath(QStringLiteral("events.sqlite"));
-        SqliteCanonicalDatasetStore schema(path); QString error;
-        QVERIFY2(schema.open(&error),qPrintable(error));
-        SqliteMacroEventStore store(path); QVERIFY2(store.open(&error),qPrintable(error));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("events.sqlite"));
+        QString error;
+        SqliteCanonicalDatasetStore schema(path);
+        QVERIFY2(schema.open(&error), qPrintable(error));
+        SqliteMacroEventStore store(path);
+        QVERIFY2(store.open(&error), qPrintable(error));
         MacroEventIngestionService ingestion(store);
-        auto a=fixture("r1",3.2), b=fixture("r2",3.3);
-        QVERIFY2(ingestion.persist(a,&error),qPrintable(error));
-        QVERIFY2(ingestion.persist(a,&error),qPrintable(error));
-        QVERIFY2(ingestion.persist(b,&error),qPrintable(error));
-        MacroEventQuery q; q.fromUtc=QDateTime::fromString("2026-12-01T00:00:00Z",Qt::ISODate);
-        q.toUtc=QDateTime::fromString("2026-12-31T23:59:59Z",Qt::ISODate); q.pageSize=1;
-        auto first=store.query(q,&error); QVERIFY2(first.has_value(),qPrintable(error));
-        QCOMPARE(first->events.size(),qsizetype(1)); QVERIFY(first->hasMore);
-        q.pageSize=10; auto all=store.query(q,&error); QVERIFY(all.has_value());
-        QCOMPARE(all->events.size(),qsizetype(2));
-        QCOMPARE(all->events.at(0).revisionId,QStringLiteral("r2"));
+        auto a = fixture(QStringLiteral("r1"), 3.2);
+        auto b = fixture(QStringLiteral("r2"), 3.3);
+        b.revisedAt = QDateTime::fromString(QStringLiteral("2026-11-30T12:00:00Z"), Qt::ISODate);
+        QVERIFY2(ingestion.persist(a, &error), qPrintable(error));
+        QVERIFY2(ingestion.persist(a, &error), qPrintable(error));
+        QVERIFY2(ingestion.persist(b, &error), qPrintable(error));
+
+        MacroEventQuery q;
+        q.fromUtc = QDateTime::fromString(QStringLiteral("2026-12-01T00:00:00Z"), Qt::ISODate);
+        q.toUtc = QDateTime::fromString(QStringLiteral("2026-12-31T23:59:59Z"), Qt::ISODate);
+        q.pageSize = 1;
+        auto first = store.query(q, &error);
+        QVERIFY2(first.has_value(), qPrintable(error));
+        QCOMPARE(first->events.size(), qsizetype(1));
+        QVERIFY(first->hasMore);
+        q.pageSize = 10;
+        auto all = store.query(q, &error);
+        QVERIFY(all.has_value());
+        QCOMPARE(all->events.size(), qsizetype(2));
+        QCOMPARE(all->events.at(0).revisionId, QStringLiteral("r2"));
     }
 };
+
 QTEST_GUILESS_MAIN(MacroEventStoreTest)
 #include "tst_macro_event_store.moc"
