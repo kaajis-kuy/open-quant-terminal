@@ -1,4 +1,5 @@
 #include "app/MainWindow.h"
+#include "app/ExplorerFilterPanel.h"
 #include "application/CatalogQueries.h"
 #include "application/DataExplorerQueries.h"
 #include "application/RefreshTaskController.h"
@@ -85,6 +86,10 @@ private slots:
         QCOMPARE(tabs->tabText(1), QString("Economic Data Explorer"));
         QVERIFY(window.findChild<QTableWidget*>("marketDataTable") != nullptr);
         QVERIFY(window.findChild<QTableWidget*>("economicDataTable") != nullptr);
+        QVERIFY(window.findChild<QWidget*>("marketExplorerFilterPanel") != nullptr);
+        QVERIFY(window.findChild<QWidget*>("economicExplorerFilterPanel") != nullptr);
+        QVERIFY(window.findChild<QPushButton*>("marketApplyQueryButton") != nullptr);
+        QVERIFY(window.findChild<QPushButton*>("economicApplyQueryButton") != nullptr);
     }
 
     void catalogSelectorsPopulateAndFillExplorerInputs() {
@@ -502,6 +507,77 @@ private slots:
         economicPrevious->click();
         QCOMPARE(economicOffsets.last(), qint64(0));
         QVERIFY(economicNext->isEnabled());
+    }
+
+    void filterPanelsBuildIndependentTypedSpecifications() {
+        oqt::app::ExplorerFilterPanel market(
+            oqt::application::ExplorerDomain::Market, QStringLiteral("marketTest"));
+        oqt::app::ExplorerFilterPanel economic(
+            oqt::application::ExplorerDomain::Economic, QStringLiteral("economicTest"));
+
+        auto marketFields = market.findChildren<QComboBox*>("marketTestFilterField");
+        auto marketOperators = market.findChildren<QComboBox*>("marketTestFilterOperator");
+        auto marketValues = market.findChildren<QLineEdit*>("marketTestFilterValue");
+        QVERIFY(marketFields.size() == 1);
+        QVERIFY(marketOperators.size() == 1);
+        QVERIFY(marketValues.size() == 1);
+
+        marketFields.first()->setCurrentIndex(4); // Close
+        marketOperators.first()->setCurrentIndex(4); // Greater than
+        marketValues.first()->setText(QStringLiteral("200"));
+        auto* marketLogic = market.findChild<QComboBox*>("marketTestFilterLogic");
+        QVERIFY(marketLogic != nullptr);
+        marketLogic->setCurrentIndex(1); // OR
+
+        auto* addMarketFilter = market.findChild<QPushButton*>("marketTestAddFilterButton");
+        QVERIFY(addMarketFilter != nullptr);
+        addMarketFilter->click();
+        marketFields = market.findChildren<QComboBox*>("marketTestFilterField");
+        marketOperators = market.findChildren<QComboBox*>("marketTestFilterOperator");
+        marketValues = market.findChildren<QLineEdit*>("marketTestFilterValue");
+        QCOMPARE(marketFields.size(), 2);
+        marketFields.at(1)->setCurrentIndex(6); // Volume
+        marketOperators.at(1)->setCurrentIndex(4); // Greater than
+        marketValues.at(1)->setText(QStringLiteral("1000"));
+
+        auto* addMarketSort = market.findChild<QPushButton*>("marketTestAddSortButton");
+        QVERIFY(addMarketSort != nullptr);
+        addMarketSort->click();
+        auto* marketSortField = market.findChild<QComboBox*>("marketTestSortField");
+        auto* marketSortDirection = market.findChild<QComboBox*>("marketTestSortDirection");
+        QVERIFY(marketSortField && marketSortDirection);
+        marketSortField->setCurrentIndex(0); // Timestamp
+        marketSortDirection->setCurrentIndex(1); // Descending
+
+        const auto marketSpec = market.specification(200, 400);
+        QCOMPARE(static_cast<int>(marketSpec.domain),
+                 static_cast<int>(oqt::application::ExplorerDomain::Market));
+        QCOMPARE(static_cast<int>(marketSpec.filterLogic),
+                 static_cast<int>(oqt::application::FilterLogic::Any));
+        QCOMPARE(marketSpec.filters.size(), 2);
+        QCOMPARE(static_cast<int>(marketSpec.filters.at(0).field),
+                 static_cast<int>(oqt::application::ExplorerField::Close));
+        QCOMPARE(static_cast<int>(marketSpec.filters.at(1).field),
+                 static_cast<int>(oqt::application::ExplorerField::Volume));
+        QCOMPARE(marketSpec.sorting.size(), 1);
+        QCOMPARE(static_cast<int>(marketSpec.sorting.first().direction),
+                 static_cast<int>(oqt::application::SortDirection::Descending));
+        QCOMPARE(marketSpec.pageSize, qsizetype(200));
+        QCOMPARE(marketSpec.offset, qint64(400));
+
+        auto economicFields = economic.findChildren<QComboBox*>("economicTestFilterField");
+        auto economicOperators = economic.findChildren<QComboBox*>("economicTestFilterOperator");
+        auto economicValues = economic.findChildren<QLineEdit*>("economicTestFilterValue");
+        economicFields.first()->setCurrentIndex(0); // Series ID
+        economicOperators.first()->setCurrentIndex(6); // Contains
+        economicValues.first()->setText(QStringLiteral("GDP"));
+        const auto economicSpec = economic.specification(100, 0);
+        QCOMPARE(static_cast<int>(economicSpec.domain),
+                 static_cast<int>(oqt::application::ExplorerDomain::Economic));
+        QCOMPARE(economicSpec.filters.size(), 1);
+        QCOMPARE(static_cast<int>(economicSpec.filters.first().operation),
+                 static_cast<int>(oqt::application::FilterOperator::Contains));
+        QCOMPARE(market.specification(200, 0).filters.size(), 2);
     }
 
     void window_starts_in_ready_state() {
