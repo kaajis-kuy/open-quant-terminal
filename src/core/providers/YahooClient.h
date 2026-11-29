@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QMetaType>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
