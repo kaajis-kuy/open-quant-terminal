@@ -7,6 +7,8 @@
 #include "application/RefreshTaskController.h"
 
 #include <QHeaderView>
+#include <QAction>
+#include <QMenu>
 #include <QFileDialog>
 #include <QSaveFile>
 #include <QPainter>
@@ -44,17 +46,52 @@ QString qualityText(oqt::data::DataStatus status) {
     return QStringLiteral("Unknown");
 }
 
-QTableWidget* makeTable(QWidget* parent, const QStringList& columns) {
+QTableWidget* makeTable(QWidget* parent, const QStringList& columns,
+                          const QString& objectName) {
     auto* table = new QTableWidget(parent);
+    table->setObjectName(objectName);
     table->setColumnCount(columns.size());
     table->setHorizontalHeaderLabels(columns);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setSelectionMode(QAbstractItemView::ExtendedSelection);
     table->setAlternatingRowColors(true);
     table->verticalHeader()->setVisible(false);
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     table->horizontalHeader()->setStretchLastSection(true);
+
+    // Each Explorer table owns its own visibility menu and column state.
+    auto* menu = new QMenu(table);
+    menu->setObjectName(objectName + QStringLiteral("ColumnVisibilityMenu"));
+    for (int column = 0; column < columns.size(); ++column) {
+        auto* action = menu->addAction(columns.at(column));
+        action->setObjectName(objectName + QStringLiteral("ColumnVisibleAction%1").arg(column));
+        action->setCheckable(true);
+        action->setChecked(true);
+        QObject::connect(action, &QAction::toggled, table, [table, action, column](bool visible) {
+            if (!visible) {
+                int visibleCount = 0;
+                for (int i = 0; i < table->columnCount(); ++i)
+                    if (!table->isColumnHidden(i)) ++visibleCount;
+                if (visibleCount <= 1) {
+                    action->setChecked(true);
+                    return;
+                }
+            }
+            table->setColumnHidden(column, !visible);
+        });
+    }
+    QObject::connect(menu, &QMenu::aboutToShow, table, [table, menu] {
+        const auto actions = menu->actions();
+        for (int column = 0; column < actions.size(); ++column)
+            actions.at(column)->setChecked(!table->isColumnHidden(column));
+    });
+    auto* header = table->horizontalHeader();
+    header->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(header, &QHeaderView::customContextMenuRequested, menu,
+                     [header, menu](const QPoint& position) {
+        menu->exec(header->mapToGlobal(position));
+    });
     return table;
 }
 
@@ -381,8 +418,7 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     m_marketTable = makeTable(marketPage,
         {QStringLiteral("Timestamp (UTC)"), QStringLiteral("Open"), QStringLiteral("High"),
          QStringLiteral("Low"), QStringLiteral("Close"), QStringLiteral("Adj. Close"),
-         QStringLiteral("Volume")});
-    m_marketTable->setObjectName("marketDataTable");
+         QStringLiteral("Volume")}, QStringLiteral("marketDataTable"));
     auto* marketTableNavigation = new QHBoxLayout();
     m_marketTablePrevious = new QPushButton(QStringLiteral("Previous data"), marketPage);
     m_marketTablePrevious->setObjectName("marketTablePreviousButton");
@@ -518,8 +554,8 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     economicLayout->addWidget(m_economicChart);
     m_economicTable = makeTable(economicPage,
         {QStringLiteral("Series"), QStringLiteral("Period"), QStringLiteral("Value"),
-         QStringLiteral("Unit"), QStringLiteral("Frequency"), QStringLiteral("Geography")});
-    m_economicTable->setObjectName("economicDataTable");
+         QStringLiteral("Unit"), QStringLiteral("Frequency"), QStringLiteral("Geography")},
+        QStringLiteral("economicDataTable"));
     auto* economicTableNavigation = new QHBoxLayout();
     m_economicTablePrevious = new QPushButton(QStringLiteral("Previous data"), economicPage);
     m_economicTablePrevious->setObjectName("economicTablePreviousButton");
