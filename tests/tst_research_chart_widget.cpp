@@ -2,6 +2,7 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <QTimeZone>
 #include <QtTest>
 
 class ResearchChartWidgetTest final : public QObject {
