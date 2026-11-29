@@ -43,22 +43,22 @@ private slots:
 
     void marketSpecificationIsForwardedToApplicationLoader() {
         bool called = false;
+        bool argumentsMatch = false;
         oqt::application::MarketExplorerQuery query(
-            [&called](const QString& provider, const QString& instrument,
+            [&called, &argumentsMatch](const QString& provider, const QString& instrument,
                       const QString& interval,
                       const oqt::application::ExplorerQuerySpecification& specification,
                       QString*)
                 -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
                 called = true;
-                QCOMPARE(provider, QStringLiteral("yahoo_finance"));
-                QCOMPARE(instrument, QStringLiteral("AAPL"));
-                QCOMPARE(interval, QStringLiteral("1d"));
-                QCOMPARE(specification.domain, oqt::application::ExplorerDomain::Market);
-                QCOMPARE(specification.pageSize, qsizetype(25));
-                QCOMPARE(specification.offset, qint64(50));
-                QCOMPARE(specification.filters.size(), 1);
-                QCOMPARE(specification.filters.first().field, oqt::application::ExplorerField::Close);
-                QCOMPARE(specification.filters.first().value, QStringLiteral("100"));
+                argumentsMatch = provider == QStringLiteral("yahoo_finance")
+                    && instrument == QStringLiteral("AAPL")
+                    && interval == QStringLiteral("1d")
+                    && specification.domain == oqt::application::ExplorerDomain::Market
+                    && specification.pageSize == 25 && specification.offset == 50
+                    && specification.filters.size() == 1
+                    && specification.filters.first().field == oqt::application::ExplorerField::Close
+                    && specification.filters.first().value == QStringLiteral("100");
                 oqt::data::CanonicalMarketSeries series;
                 series.providerId = provider;
                 series.instrumentId = instrument;
@@ -77,6 +77,7 @@ private slots:
         const auto result = query.execute("yahoo_finance", "AAPL", "1d", specification, &error);
         QVERIFY2(result.has_value(), qPrintable(error));
         QVERIFY(called);
+        QVERIFY(argumentsMatch);
         QVERIFY(result->hasMore);
         QCOMPARE(result->nextOffset, qint64(50));
     }
@@ -108,19 +109,19 @@ private slots:
 
     void economicSpecificationIsForwardedToApplicationLoader() {
         bool called = false;
+        bool argumentsMatch = false;
         oqt::application::EconomicDataExplorerQuery query(
-            [&called](const QString& provider, const QString& dataset,
+            [&called, &argumentsMatch](const QString& provider, const QString& dataset,
                       const oqt::application::ExplorerQuerySpecification& specification,
                       QString*)
                 -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
                 called = true;
-                QCOMPARE(provider, QStringLiteral("fred"));
-                QCOMPARE(dataset, QStringLiteral("fred.gdp"));
-                QCOMPARE(specification.domain, oqt::application::ExplorerDomain::Economic);
-                QCOMPARE(specification.pageSize, qsizetype(40));
-                QCOMPARE(specification.offset, qint64(80));
-                QCOMPARE(specification.filterLogic, oqt::application::FilterLogic::Any);
-                QCOMPARE(specification.filters.size(), 1);
+                argumentsMatch = provider == QStringLiteral("fred")
+                    && dataset == QStringLiteral("fred.gdp")
+                    && specification.domain == oqt::application::ExplorerDomain::Economic
+                    && specification.pageSize == 40 && specification.offset == 80
+                    && specification.filterLogic == oqt::application::FilterLogic::Any
+                    && specification.filters.size() == 1;
                 oqt::data::CanonicalDataset data;
                 data.providerId = provider;
                 data.datasetId = dataset;
@@ -139,6 +140,7 @@ private slots:
         const auto result = query.execute("fred", "fred.gdp", specification, &error);
         QVERIFY2(result.has_value(), qPrintable(error));
         QVERIFY(called);
+        QVERIFY(argumentsMatch);
         QVERIFY(!result->hasMore);
         QCOMPARE(result->nextOffset, qint64(80));
     }
@@ -174,12 +176,10 @@ private slots:
     void initializesSeparatePersistentDatabases() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
-
         oqt::app::AppCompositionRoot composition;
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
         QString error;
-
         QVERIFY2(composition.initialize(config, &error), qPrintable(error));
         QVERIFY(composition.marketStatus().available);
         QVERIFY(composition.economicStatus().available);
@@ -205,12 +205,10 @@ private slots:
         QVERIFY(directory.isValid());
         const QString blockedPath = QDir(directory.path()).filePath("economic.sqlite");
         QVERIFY(QDir().mkpath(blockedPath));
-
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
         config.marketDatabasePath = QDir(directory.path()).filePath("market.sqlite");
         config.economicDatabasePath = blockedPath;
-
         oqt::app::AppCompositionRoot composition;
         QString error;
         QVERIFY(composition.initialize(config, &error));
@@ -232,12 +230,10 @@ private slots:
         QVERIFY(directory.isValid());
         const QString blockedPath = QDir(directory.path()).filePath("market.sqlite");
         QVERIFY(QDir().mkpath(blockedPath));
-
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
         config.marketDatabasePath = blockedPath;
         config.economicDatabasePath = QDir(directory.path()).filePath("economic.sqlite");
-
         oqt::app::AppCompositionRoot composition;
         QString error;
         QVERIFY(composition.initialize(config, &error));
@@ -262,7 +258,6 @@ private slots:
         config.appDataDirectory = directory.path();
         config.marketDatabasePath = sharedPath;
         config.economicDatabasePath = sharedPath;
-
         oqt::app::AppCompositionRoot composition;
         QString error;
         QVERIFY(!composition.initialize(config, &error));
