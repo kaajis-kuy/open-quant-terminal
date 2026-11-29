@@ -332,6 +332,14 @@ void YahooClient::complete(const QByteArray& payload, int httpStatus,
     m_deadlineTimer.stop();
     QPointer<QNetworkReply> reply = m_reply;
     m_reply = nullptr;
+    if (reply && outcome == QStringLiteral("deadline_exceeded")) {
+        YahooAttemptInfo info;
+        info.attempt = m_attemptNumber;
+        info.errorClass = QStringLiteral("deadline_exceeded");
+        info.errorMessage = errorMessage;
+        info.elapsedMs = m_attemptClock.elapsed();
+        m_diagnostics.attempts.append(info);
+    }
     m_busy = false;
     const QString requestId = m_requestId;
     m_requestId.clear();
