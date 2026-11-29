@@ -8,6 +8,7 @@
 #include "core/providers/YahooPipeline.h"
 #include "core/providers/YahooMarketDataProvider.h"
 #include "application/ProviderCatalog.h"
+#include "application/EconomicProviderCatalog.h"
 #include "core/services/EconomicDataIngestionService.h"
 #include "core/services/FredEconomicRefreshService.h"
 #include "core/services/MarketDataIngestionService.h"

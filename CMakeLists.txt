@@ -621,6 +621,8 @@ if(OQT_BUILD_TESTS)
         src/core/storage/SqliteCanonicalDatasetStore.h
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
+        src/core/providers/FredEconomicDataProvider.cpp
+        src/core/providers/FredEconomicDataProvider.h
         src/core/providers/FredClient.cpp
         src/core/providers/FredClient.h
         src/core/providers/FredRequestBuilder.cpp
