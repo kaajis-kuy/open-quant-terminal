@@ -13,6 +13,7 @@ public:
     bool isBusy() const override { return busy; }
     bool fetchHistorical(const HistoricalMarketDataRequest& request, Completion completion) override {
         if (busy || !completion || !request.validate().isEmpty() || request.providerId != providerId()) return false;
+        lastRequest = request;
         busy = true;
         MarketDataFetchResult result;
         result.requestId = request.requestId;
@@ -33,12 +34,27 @@ public:
     }
     void cancel(const QString&) override {}
     bool busy = false; bool fail = false;
+    HistoricalMarketDataRequest lastRequest;
 };
 HistoricalMarketDataRequest validRequest(const QString& id) {
     HistoricalMarketDataRequest r;
     r.providerId = "fake_market"; r.instrumentId = "equity.test";
     r.providerSymbol = "TEST"; r.interval = "1d"; r.range = "1y"; r.requestId = id;
     return r;
+}
+oqt::data::CanonicalMarketSeries seedSeries() {
+    oqt::data::CanonicalMarketSeries series;
+    series.providerId = "fake_market"; series.instrumentId = "equity.test";
+    series.providerSymbol = "TEST"; series.interval = "1d";
+    series.provenance.sourceUrl = "https://example.invalid/market";
+    series.provenance.attributionId = "test";
+    series.provenance.retrievedAt = QDateTime::fromSecsSinceEpoch(1704153600, QTimeZone::UTC);
+    series.quality.status = oqt::data::DataStatus::Ok;
+    oqt::data::CanonicalMarketBar bar;
+    bar.timestamp = QDateTime::fromSecsSinceEpoch(1704067200, QTimeZone::UTC);
+    bar.open = 10.0; bar.high = 12.0; bar.low = 9.0; bar.close = 11.0;
+    series.bars.append(bar);
+    return series;
 }
 }
 class MarketDataRefreshServiceTest final : public QObject {
@@ -81,6 +97,53 @@ private slots:
         QVERIFY(!service.refresh(request));
         request = validRequest("bad"); request.interval.clear();
         QVERIFY(!service.refresh(request)); QVERIFY(!service.isBusy());
+    }
+    void incrementalRefreshUsesLatestStoredWatermarkAndOverlap() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        oqt::storage::SqliteMarketDataStore store(dir.filePath("market.sqlite"));
+        QString error; QVERIFY2(store.open(&error), qPrintable(error));
+        QVERIFY2(store.saveSeries(seedSeries(), &error), qPrintable(error));
+        MarketDataIngestionService ingestion(store); FakeProvider provider;
+        MarketDataRefreshService service(provider, ingestion);
+        QSignalSpy outcomeSpy(&service, &MarketDataRefreshService::outcomeReady);
+        auto request = validRequest("incremental-001");
+        request.endUtc = QDateTime::fromSecsSinceEpoch(1704240000, QTimeZone::UTC);
+        const qint64 overlap = 2 * 60 * 60 * 1000;
+        QVERIFY(service.refreshIncremental(request, store, overlap));
+        QCOMPARE(outcomeSpy.size(), 1);
+        QCOMPARE(provider.lastRequest.range, QString());
+        QCOMPARE(provider.lastRequest.startUtc,
+                 QDateTime::fromSecsSinceEpoch(1704060000, QTimeZone::UTC));
+        QCOMPARE(provider.lastRequest.endUtc, request.endUtc);
+        const auto outcome = qvariant_cast<MarketDataRefreshOutcome>(outcomeSpy.takeFirst().at(0));
+        QCOMPARE(outcome.requestId, QStringLiteral("incremental-001"));
+        QVERIFY(outcome.incremental); QVERIFY(outcome.persisted);
+        QCOMPARE(outcome.latestStoredAt, seedSeries().bars.first().timestamp);
+        QCOMPARE(outcome.fetchedBarCount, qsizetype(1));
+        QCOMPARE(outcome.persistedBarCount, qsizetype(1));
+        QCOMPARE(outcome.requestedStartUtc, provider.lastRequest.startUtc);
+        QCOMPARE(outcome.requestedEndUtc, request.endUtc);
+    }
+    void firstIncrementalRefreshKeepsNamedBaselineRange() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        oqt::storage::SqliteMarketDataStore store(dir.filePath("market.sqlite"));
+        QString error; QVERIFY2(store.open(&error), qPrintable(error));
+        MarketDataIngestionService ingestion(store); FakeProvider provider;
+        MarketDataRefreshService service(provider, ingestion);
+        auto request = validRequest("incremental-first");
+        QVERIFY(service.refreshIncremental(request, store, 60 * 60 * 1000));
+        QCOMPARE(provider.lastRequest.range, QStringLiteral("1y"));
+        QVERIFY(!provider.lastRequest.startUtc.isValid());
+        QVERIFY(!provider.lastRequest.endUtc.isValid());
+    }
+    void rejectsUnsafeIncrementalOverlap() {
+        QTemporaryDir dir; QVERIFY(dir.isValid());
+        oqt::storage::SqliteMarketDataStore store(dir.filePath("market.sqlite"));
+        QString error; QVERIFY2(store.open(&error), qPrintable(error));
+        MarketDataIngestionService ingestion(store); FakeProvider provider;
+        MarketDataRefreshService service(provider, ingestion);
+        QVERIFY(!service.refreshIncremental(validRequest("incremental-bad"), store, -1));
+        QVERIFY(!service.isBusy());
     }
 };
 QTEST_GUILESS_MAIN(MarketDataRefreshServiceTest)
