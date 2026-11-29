@@ -1,6 +1,7 @@
 #include "application/ExplorerCsvExporter.h"
 
 #include <QBuffer>
+#include <QTimeZone>
 #include <QtTest>
 
 using namespace oqt::application;
