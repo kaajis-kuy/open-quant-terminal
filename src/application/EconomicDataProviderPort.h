@@ -3,6 +3,7 @@
 #include "core/providers/ProviderAdapter.h"
 
 #include <QDate>
+#include <QList>
 #include <QMetaType>
 #include <QString>
 #include <QStringList>
@@ -89,6 +90,15 @@ struct EconomicObservationFetchRequest {
     std::optional<QDate> startDate;
     std::optional<QDate> endDate;
     std::optional<QDate> asOfDate;
+    QString units;
+    QString frequency;
+    QString aggregationMethod;
+    std::optional<int> outputType;
+    QString sortOrder = QStringLiteral("asc");
+    QString orderBy = QStringLiteral("observation_date");
+    int limit = 100000;
+    int offset = 0;
+    int maxPages = 10;
 
     [[nodiscard]] QStringList validate() const {
         QStringList errors;
@@ -108,6 +118,14 @@ struct EconomicObservationFetchRequest {
             errors.append(QStringLiteral("Start date cannot be after end date"));
         if (asOfDate && !asOfDate->isValid())
             errors.append(QStringLiteral("As-of date must be valid"));
+        if (limit < 1 || limit > 100000)
+            errors.append(QStringLiteral("Observation limit must be between 1 and 100000"));
+        if (offset < 0)
+            errors.append(QStringLiteral("Observation offset cannot be negative"));
+        if (maxPages < 1 || maxPages > 100)
+            errors.append(QStringLiteral("Maximum pages must be between 1 and 100"));
+        if (sortOrder != QStringLiteral("asc") && sortOrder != QStringLiteral("desc"))
+            errors.append(QStringLiteral("Sort order must be asc or desc"));
         return errors;
     }
 };

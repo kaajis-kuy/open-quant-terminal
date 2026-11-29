@@ -79,6 +79,8 @@ add_executable(open-quant-terminal
     src/core/providers/FredClient.h
     src/core/providers/FredPipeline.cpp
     src/core/providers/FredPipeline.h
+    src/core/providers/FredEconomicDataProvider.cpp
+    src/core/providers/FredEconomicDataProvider.h
 )
 
 target_link_libraries(open-quant-terminal
@@ -494,6 +496,8 @@ if(OQT_BUILD_TESTS)
         tests/tst_fred_pipeline.cpp
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
+        src/core/providers/FredEconomicDataProvider.cpp
+        src/core/providers/FredEconomicDataProvider.h
         src/core/services/ProviderNormalizationService.cpp
         src/core/services/ProviderNormalizationService.h
         src/core/providers/FredClient.cpp

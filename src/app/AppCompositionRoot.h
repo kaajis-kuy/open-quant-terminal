@@ -4,6 +4,7 @@
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
 #include "core/providers/FredPipeline.h"
+#include "core/providers/FredEconomicDataProvider.h"
 #include "core/providers/YahooPipeline.h"
 #include "core/providers/YahooMarketDataProvider.h"
 #include "application/ProviderCatalog.h"
@@ -73,6 +74,7 @@ public:
 
     [[nodiscard]] services::MarketDataRefreshService* marketRefreshService();
     [[nodiscard]] const application::ProviderCatalog& providerCatalog() const;
+    [[nodiscard]] const application::EconomicProviderCatalog& economicProviderCatalog() const;
     [[nodiscard]] services::FredEconomicRefreshService* economicRefreshService();
     [[nodiscard]] application::MarketExplorerQuery* marketExplorerQuery();
     [[nodiscard]] application::EconomicDataExplorerQuery* economicDataExplorerQuery();
@@ -96,9 +98,11 @@ private:
     std::unique_ptr<services::MarketDataIngestionService> m_marketIngestion;
     std::unique_ptr<services::EconomicDataIngestionService> m_economicIngestion;
     application::ProviderCatalog m_providerCatalog;
+    application::EconomicProviderCatalog m_economicProviderCatalog;
     std::unique_ptr<providers::YahooPipeline> m_yahooPipeline;
     std::unique_ptr<providers::YahooMarketDataProvider> m_yahooProvider;
     std::unique_ptr<providers::FredPipeline> m_fredPipeline;
+    std::unique_ptr<providers::FredEconomicDataProvider> m_fredEconomicProvider;
     std::unique_ptr<services::MarketDataRefreshService> m_marketRefresh;
     std::unique_ptr<services::FredEconomicRefreshService> m_fredRefresh;
 };

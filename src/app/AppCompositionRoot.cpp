@@ -30,6 +30,7 @@ bool ensureParentDirectory(const QString& databasePath, QString* errorMessage) {
 
 void AppCompositionRoot::reset() {
     m_providerCatalog = {};
+    m_economicProviderCatalog = {};
     m_marketInstrumentCatalogQuery.reset();
     m_economicDatasetCatalogQuery.reset();
     m_marketExplorerQuery.reset();
@@ -37,6 +38,7 @@ void AppCompositionRoot::reset() {
     m_fredRefresh.reset();
     m_marketRefresh.reset();
     m_yahooProvider.reset();
+    m_fredEconomicProvider.reset();
     m_fredPipeline.reset();
     m_yahooPipeline.reset();
     m_economicIngestion.reset();
@@ -171,8 +173,26 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
             m_economicIngestion = std::make_unique<services::EconomicDataIngestionService>(
                 *m_economicStore);
             m_fredPipeline = std::make_unique<providers::FredPipeline>();
+            m_fredEconomicProvider = std::make_unique<providers::FredEconomicDataProvider>(
+                *m_fredPipeline, [] { return qEnvironmentVariable("OQT_FRED_API_KEY").trimmed(); });
             m_fredRefresh = std::make_unique<services::FredEconomicRefreshService>(
-                *m_fredPipeline, *m_economicIngestion);
+                *m_fredEconomicProvider, *m_economicIngestion);
+            application::EconomicProviderDescriptor fred;
+            fred.providerId = QStringLiteral("fred");
+            fred.displayName = QStringLiteral("Federal Reserve Economic Data");
+            fred.attribution = QStringLiteral("Federal Reserve Bank of St. Louis");
+            fred.termsUrl = QStringLiteral("https://fred.stlouisfed.org/docs/api/terms_of_use.html");
+            fred.authentication = application::EconomicProviderAuthentication::ApiKey;
+            fred.availability = application::EconomicProviderAvailability::RequiresConfiguration;
+            fred.capabilities.operations = {QStringLiteral("observations.fetch")};
+            fred.capabilities.frequencies = {
+                QStringLiteral("daily"), QStringLiteral("weekly"),
+                QStringLiteral("monthly"), QStringLiteral("quarterly"), QStringLiteral("annual")};
+            fred.capabilities.supportsDateRanges = true;
+            fred.capabilities.supportsVintages = true;
+            fred.capabilities.supportsDatasetDiscovery = false;
+            QString economicCatalogError;
+            m_economicProviderCatalog.registerProvider(std::move(fred), &economicCatalogError);
             connect(m_fredRefresh.get(),
                     &services::FredEconomicRefreshService::finished,
                     this, &application::RefreshTaskController::economicRefreshFinished);
@@ -220,20 +240,30 @@ QString AppCompositionRoot::economicDatabasePath() const { return m_economicData
 bool AppCompositionRoot::refreshEconomicData(
     providers::FredObservationRequest request, QString datasetId, QString requestId,
     QString* errorMessage, int maxPages) {
-    if (!m_economicStatus.available || !m_fredRefresh) {
+    if (!m_economicStatus.available || !m_fredRefresh || !m_fredEconomicProvider) {
         if (errorMessage) *errorMessage = QStringLiteral("Economic data module is unavailable");
         return false;
     }
-    const QString apiKey = qEnvironmentVariable("OQT_FRED_API_KEY").trimmed();
-    if (apiKey.isEmpty()) {
-        if (errorMessage) *errorMessage = QStringLiteral("FRED API key is not configured (OQT_FRED_API_KEY)");
-        return false;
-    }
-    request.apiKey = apiKey;
-    const bool started = m_fredRefresh->refresh(std::move(request), std::move(datasetId),
-                                                std::move(requestId), maxPages);
+    application::EconomicObservationFetchRequest neutral;
+    neutral.providerId = QStringLiteral("fred");
+    neutral.datasetId = datasetId.trimmed();
+    neutral.seriesId = request.seriesId.trimmed();
+    neutral.requestId = requestId.trimmed();
+    neutral.startDate = request.observationStart;
+    neutral.endDate = request.observationEnd;
+    neutral.units = request.units;
+    neutral.frequency = request.frequency;
+    neutral.aggregationMethod = request.aggregationMethod;
+    neutral.outputType = request.outputType;
+    neutral.sortOrder = request.sortOrder;
+    neutral.orderBy = request.orderBy;
+    neutral.limit = request.limit;
+    neutral.offset = request.offset;
+    neutral.maxPages = maxPages;
+    request.apiKey.clear(); // Credentials are resolved only inside FredEconomicDataProvider.
+    const bool started = m_fredRefresh->refresh(std::move(neutral));
     if (!started && errorMessage)
-        *errorMessage = QStringLiteral("FRED refresh could not be started; check request validity or busy state");
+        *errorMessage = QStringLiteral("FRED refresh could not be started; check configuration, request validity or busy state");
     else if (errorMessage)
         errorMessage->clear();
     return started;
@@ -269,6 +299,9 @@ services::MarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
 }
 const application::ProviderCatalog& AppCompositionRoot::providerCatalog() const {
     return m_providerCatalog;
+}
+const application::EconomicProviderCatalog& AppCompositionRoot::economicProviderCatalog() const {
+    return m_economicProviderCatalog;
 }
 services::FredEconomicRefreshService* AppCompositionRoot::economicRefreshService() {
     return m_fredRefresh.get();
