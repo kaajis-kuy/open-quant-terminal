@@ -372,7 +372,43 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
          QStringLiteral("Low"), QStringLiteral("Close"), QStringLiteral("Adj. Close"),
          QStringLiteral("Volume")});
     m_marketTable->setObjectName("marketDataTable");
+    auto* marketTableNavigation = new QHBoxLayout();
+    m_marketTablePrevious = new QPushButton(QStringLiteral("Previous data"), marketPage);
+    m_marketTablePrevious->setObjectName("marketTablePreviousButton");
+    m_marketTablePageLabel = new QLabel(QStringLiteral("Rows 0–0"), marketPage);
+    m_marketTablePageLabel->setObjectName("marketTablePageLabel");
+    m_marketTableNext = new QPushButton(QStringLiteral("Next data"), marketPage);
+    m_marketTableNext->setObjectName("marketTableNextButton");
+    m_marketTablePrevious->setEnabled(false);
+    m_marketTableNext->setEnabled(false);
+    marketTableNavigation->addWidget(m_marketTablePrevious);
+    marketTableNavigation->addWidget(m_marketTablePageLabel);
+    marketTableNavigation->addWidget(m_marketTableNext);
+    marketTableNavigation->addStretch(1);
+    marketLayout->addLayout(marketTableNavigation);
     marketLayout->addWidget(m_marketTable);
+    QObject::connect(m_marketTablePrevious, &QPushButton::clicked, this, [this] {
+        loadMarketTablePage(qMax<qint64>(0, m_marketTableOffset - kExplorerPageSize));
+    });
+    QObject::connect(m_marketTableNext, &QPushButton::clicked, this, [this] {
+        loadMarketTablePage(m_marketTableOffset + kExplorerPageSize);
+    });
+    QObject::connect(m_marketProvider, &QLineEdit::textEdited, this, [this] {
+        m_marketTableOffset = 0;
+        m_marketTablePrevious->setEnabled(false);
+        m_marketTableNext->setEnabled(false);
+    });
+    QObject::connect(m_marketInstrument, &QLineEdit::textEdited, this, [this] {
+        m_marketTableOffset = 0;
+        m_marketTablePrevious->setEnabled(false);
+        m_marketTableNext->setEnabled(false);
+        m_marketProviderSymbol.clear();
+    });
+    QObject::connect(m_marketInterval, &QLineEdit::textEdited, this, [this] {
+        m_marketTableOffset = 0;
+        m_marketTablePrevious->setEnabled(false);
+        m_marketTableNext->setEnabled(false);
+    });
     QObject::connect(marketLoad, &QPushButton::clicked, this, [this] { loadMarketSeries(); });
     QObject::connect(m_marketRefreshButton, &QPushButton::clicked, this, [this] {
         if (!m_refreshController || !m_marketRequestId.isEmpty()) return;
@@ -454,7 +490,37 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
         {QStringLiteral("Series"), QStringLiteral("Period"), QStringLiteral("Value"),
          QStringLiteral("Unit"), QStringLiteral("Frequency"), QStringLiteral("Geography")});
     m_economicTable->setObjectName("economicDataTable");
+    auto* economicTableNavigation = new QHBoxLayout();
+    m_economicTablePrevious = new QPushButton(QStringLiteral("Previous data"), economicPage);
+    m_economicTablePrevious->setObjectName("economicTablePreviousButton");
+    m_economicTablePageLabel = new QLabel(QStringLiteral("Rows 0–0"), economicPage);
+    m_economicTablePageLabel->setObjectName("economicTablePageLabel");
+    m_economicTableNext = new QPushButton(QStringLiteral("Next data"), economicPage);
+    m_economicTableNext->setObjectName("economicTableNextButton");
+    m_economicTablePrevious->setEnabled(false);
+    m_economicTableNext->setEnabled(false);
+    economicTableNavigation->addWidget(m_economicTablePrevious);
+    economicTableNavigation->addWidget(m_economicTablePageLabel);
+    economicTableNavigation->addWidget(m_economicTableNext);
+    economicTableNavigation->addStretch(1);
+    economicLayout->addLayout(economicTableNavigation);
     economicLayout->addWidget(m_economicTable);
+    QObject::connect(m_economicTablePrevious, &QPushButton::clicked, this, [this] {
+        loadEconomicTablePage(qMax<qint64>(0, m_economicTableOffset - kExplorerPageSize));
+    });
+    QObject::connect(m_economicTableNext, &QPushButton::clicked, this, [this] {
+        loadEconomicTablePage(m_economicTableOffset + kExplorerPageSize);
+    });
+    QObject::connect(m_economicProvider, &QLineEdit::textEdited, this, [this] {
+        m_economicTableOffset = 0;
+        m_economicTablePrevious->setEnabled(false);
+        m_economicTableNext->setEnabled(false);
+    });
+    QObject::connect(m_economicDataset, &QLineEdit::textEdited, this, [this] {
+        m_economicTableOffset = 0;
+        m_economicTablePrevious->setEnabled(false);
+        m_economicTableNext->setEnabled(false);
+    });
     QObject::connect(economicLoad, &QPushButton::clicked, this, [this] { loadEconomicDataset(); });
     QObject::connect(m_economicRefreshButton, &QPushButton::clicked, this, [this] {
         if (!m_refreshController || !m_economicRequestId.isEmpty()) return;
@@ -574,6 +640,9 @@ void MainWindow::selectMarketCatalogEntry(int index) {
     m_marketInstrument->setText(values.at(1).toString());
     m_marketInterval->setText(values.at(2).toString());
     m_marketProviderSymbol = values.size() > 3 ? values.at(3).toString() : QString();
+    m_marketTableOffset = 0;
+    m_marketTablePrevious->setEnabled(false);
+    m_marketTableNext->setEnabled(false);
     m_marketSummary->setText(QStringLiteral("Stored instrument selected. Load the series to inspect its data."));
 }
 
@@ -583,6 +652,9 @@ void MainWindow::selectEconomicCatalogEntry(int index) {
     if (values.size() != 2) return;
     m_economicProvider->setText(values.at(0).toString());
     m_economicDataset->setText(values.at(1).toString());
+    m_economicTableOffset = 0;
+    m_economicTablePrevious->setEnabled(false);
+    m_economicTableNext->setEnabled(false);
     m_economicSummary->setText(QStringLiteral("Stored dataset selected. Load the dataset to inspect its observations."));
 }
 
@@ -623,6 +695,7 @@ void MainWindow::handleMarketRefreshFinished(
     if (persisted) {
         m_refreshTaskLabel->setText(QStringLiteral("Market refresh completed and persisted"));
         statusBar()->showMessage(QStringLiteral("Market refresh completed"));
+        m_marketTableOffset = 0;
         loadMarketSeries();
         loadMarketCatalogPage(m_marketCatalogOffset);
     } else if (cancelled) {
@@ -649,6 +722,7 @@ void MainWindow::handleEconomicRefreshFinished(
     if (persisted) {
         m_refreshTaskLabel->setText(QStringLiteral("Economic refresh completed and persisted"));
         statusBar()->showMessage(QStringLiteral("Economic refresh completed"));
+        m_economicTableOffset = 0;
         loadEconomicDataset();
         loadEconomicCatalogPage(m_economicCatalogOffset);
     } else if (cancelled) {
@@ -665,19 +739,33 @@ void MainWindow::handleEconomicRefreshFinished(
 }
 
 void MainWindow::loadMarketSeries() {
+    loadMarketTablePage(0);
+}
+
+void MainWindow::loadEconomicDataset() {
+    loadEconomicTablePage(0);
+}
+
+void MainWindow::loadMarketTablePage(qint64 offset) {
     if (!m_marketQuery) return;
     QString error;
     const auto result = m_marketQuery->execute(
         m_marketProvider->text(), m_marketInstrument->text(),
-        m_marketInterval->text(), &error, 1000);
+        m_marketInterval->text(), &error, kExplorerPageSize, offset);
     m_marketTable->setRowCount(0);
     if (!result) {
         m_marketChart->clearData();
         m_marketSummary->setText(error);
+        m_marketTableOffset = 0;
+        m_marketTablePrevious->setEnabled(false);
+        m_marketTableNext->setEnabled(false);
+        m_marketTablePageLabel->setText(QStringLiteral("Unavailable"));
         statusBar()->showMessage(QStringLiteral("Market query failed: %1").arg(error));
         return;
     }
 
+    m_marketTableOffset = offset;
+    m_marketTableHasMore = result->hasMore;
     const auto& series = result->series;
     m_marketChart->setMarketBars(series.bars);
     m_marketTable->setRowCount(static_cast<int>(series.bars.size()));
@@ -692,32 +780,44 @@ void MainWindow::loadMarketSeries() {
         setCell(m_marketTable, row, 5, optionalNumber(bar.adjustedClose));
         setCell(m_marketTable, row, 6, optionalNumber(bar.volume));
     }
+    m_marketTablePrevious->setEnabled(offset > 0);
+    m_marketTableNext->setEnabled(result->hasMore && !series.bars.isEmpty());
+    const qint64 firstRow = series.bars.isEmpty() ? 0 : offset + 1;
+    const qint64 lastRow = offset + series.bars.size();
+    m_marketTablePageLabel->setText(series.bars.isEmpty()
+        ? QStringLiteral("No rows")
+        : QStringLiteral("Rows %1–%2").arg(firstRow).arg(lastRow));
     const QString retrieved = series.provenance.retrievedAt.isValid()
         ? series.provenance.retrievedAt.toUTC().toString(Qt::ISODateWithMs)
         : QStringLiteral("unknown");
     m_marketSummary->setText(
-        QStringLiteral("%1 / %2 / %3 — %4 bars; quality: %5; retrieved: %6; source: %7%8")
+        QStringLiteral("%1 / %2 / %3 — %4 bars on this page; quality: %5; retrieved: %6; source: %7")
             .arg(series.providerId, series.instrumentId, series.interval)
             .arg(series.bars.size())
-            .arg(qualityText(series.quality.status), retrieved,
-                 series.provenance.sourceUrl,
-                 result->displayTruncated ? QStringLiteral("; showing latest 1,000 bars") : QString()));
-    statusBar()->showMessage(QStringLiteral("Market series loaded"));
+            .arg(qualityText(series.quality.status), retrieved, series.provenance.sourceUrl));
+    statusBar()->showMessage(QStringLiteral("Market series page loaded"));
 }
 
-void MainWindow::loadEconomicDataset() {
+void MainWindow::loadEconomicTablePage(qint64 offset) {
     if (!m_economicQuery) return;
     QString error;
     const auto result = m_economicQuery->execute(
-        m_economicProvider->text(), m_economicDataset->text(), &error, 1000);
+        m_economicProvider->text(), m_economicDataset->text(),
+        &error, kExplorerPageSize, offset);
     m_economicTable->setRowCount(0);
     if (!result) {
         m_economicChart->clearData();
         m_economicSummary->setText(error);
+        m_economicTableOffset = 0;
+        m_economicTablePrevious->setEnabled(false);
+        m_economicTableNext->setEnabled(false);
+        m_economicTablePageLabel->setText(QStringLiteral("Unavailable"));
         statusBar()->showMessage(QStringLiteral("Economic query failed: %1").arg(error));
         return;
     }
 
+    m_economicTableOffset = offset;
+    m_economicTableHasMore = result->hasMore;
     const auto& dataset = result->dataset;
     m_economicChart->setEconomicObservations(dataset.observations);
     m_economicTable->setRowCount(static_cast<int>(dataset.observations.size()));
@@ -731,15 +831,20 @@ void MainWindow::loadEconomicDataset() {
         setCell(m_economicTable, row, 4, observation.frequency);
         setCell(m_economicTable, row, 5, observation.geography);
     }
+    m_economicTablePrevious->setEnabled(offset > 0);
+    m_economicTableNext->setEnabled(result->hasMore && !dataset.observations.isEmpty());
+    const qint64 firstRow = dataset.observations.isEmpty() ? 0 : offset + 1;
+    const qint64 lastRow = offset + dataset.observations.size();
+    m_economicTablePageLabel->setText(dataset.observations.isEmpty()
+        ? QStringLiteral("No rows")
+        : QStringLiteral("Rows %1–%2").arg(firstRow).arg(lastRow));
     const QString retrieved = dataset.provenance.retrievedAt.isValid()
         ? dataset.provenance.retrievedAt.toUTC().toString(Qt::ISODateWithMs)
         : QStringLiteral("unknown");
     m_economicSummary->setText(
-        QStringLiteral("%1 / %2 — %3 observations; quality: %4; retrieved: %5; source: %6%7")
+        QStringLiteral("%1 / %2 — %3 observations on this page; quality: %4; retrieved: %5; source: %6")
             .arg(dataset.providerId, dataset.datasetId)
             .arg(dataset.observations.size())
-            .arg(qualityText(dataset.quality.status), retrieved,
-                 dataset.provenance.sourceUrl,
-                 result->displayTruncated ? QStringLiteral("; showing latest 1,000 observations") : QString()));
-    statusBar()->showMessage(QStringLiteral("Economic dataset loaded"));
+            .arg(qualityText(dataset.quality.status), retrieved, dataset.provenance.sourceUrl));
+    statusBar()->showMessage(QStringLiteral("Economic dataset page loaded"));
 }
