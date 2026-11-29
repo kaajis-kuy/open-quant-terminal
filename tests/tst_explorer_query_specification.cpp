@@ -1,6 +1,6 @@
 #include "application/ExplorerQuerySpecification.h"
 
-#include <QtTest>
+#include <QtTest>\n\n#include <limits>
 
 using namespace oqt::application;
 
@@ -48,6 +48,13 @@ private slots:
         query.offset = -1;
         const auto errors = query.validate();
         QCOMPARE(errors.size(), 2);
+    }
+
+    void rejectsOverflowingPageWindow() {
+        ExplorerQuerySpecification query;
+        query.offset = std::numeric_limits<qint64>::max();
+        QVERIFY(query.validate().contains(
+            QStringLiteral("offset and pageSize exceed the supported range")));
     }
 
     void rejectsCrossDomainFields() {
