@@ -3,6 +3,7 @@
 #include <QTimeZone>
 
 #include <cmath>
+#include <limits>
 
 namespace oqt::data {
 
@@ -62,7 +63,11 @@ QStringList MacroEventQuery::validate() const {
         errors << QStringLiteral("query fromUtc cannot be after toUtc");
     if (pageSize < 1 || pageSize > 1000)
         errors << QStringLiteral("pageSize must be between 1 and 1000");
-    if (offset < 0) errors << QStringLiteral("offset cannot be negative");
+    if (offset < 0)
+        errors << QStringLiteral("offset cannot be negative");
+    else if (pageSize >= 1 && pageSize <= 1000
+             && offset > std::numeric_limits<qint64>::max() - pageSize - 1)
+        errors << QStringLiteral("offset is too large");
     return errors;
 }
 

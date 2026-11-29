@@ -734,10 +734,15 @@ private slots:
 
     void macroCalendarDisplaysEffectiveEventsThroughApplicationQuery() {
         int calls = 0;
+        QString capturedProvider;
+        qsizetype capturedPageSize = 0;
         oqt::application::MacroCalendarQuery calendarQuery(
-            [&calls](const oqt::data::MacroEventQuery& request, QString*) 
+            [&calls, &capturedProvider, &capturedPageSize](
+                const oqt::data::MacroEventQuery& request, QString*)
                 -> std::optional<oqt::data::MacroEventPage> {
                 ++calls;
+                capturedProvider = request.providerId;
+                capturedPageSize = request.pageSize;
                 oqt::data::MacroEventPage page;
                 page.pageSize = request.pageSize;
                 page.offset = request.offset;
@@ -766,6 +771,8 @@ private slots:
         auto* summary = window.findChild<QLabel*>("macroCalendarSummary");
         QVERIFY(table && provider && apply && summary);
         QCOMPARE(calls, 1);
+        QCOMPARE(capturedProvider, QString());
+        QCOMPARE(capturedPageSize, qsizetype(100));
         QCOMPARE(table->rowCount(), 1);
         QCOMPARE(table->item(0, 1)->text(), QStringLiteral("fixture"));
         QCOMPARE(table->item(0, 10)->text(), QStringLiteral("r2"));
@@ -774,11 +781,13 @@ private slots:
         provider->setText(QStringLiteral("fixture"));
         apply->click();
         QCOMPARE(calls, 2);
+        QCOMPARE(capturedProvider, QStringLiteral("fixture"));
         QCOMPARE(table->rowCount(), 1);
         QVERIFY(summary->text().contains(QStringLiteral("read-only")));
         QVERIFY(window.findChild<QPushButton*>("macroCalendarPersistButton") == nullptr);
     }
-\n    void window_starts_in_ready_state() {
+
+    void window_starts_in_ready_state() {
         MainWindow window;
 
         QVERIFY(window.statusBar() != nullptr);
