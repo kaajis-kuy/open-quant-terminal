@@ -47,11 +47,11 @@ bool YahooClient::isBusy() const {
 void YahooClient::setRetryPolicy(YahooRetryPolicy policy) {
     if (m_busy) return;
     policy.maxAttempts = std::clamp(policy.maxAttempts, 1, 8);
-    policy.baseBackoffMs = std::max(0, policy.baseBackoffMs);
-    policy.maxBackoffMs = std::max(policy.baseBackoffMs, policy.maxBackoffMs);
-    policy.retryAfterCapMs = std::max(0, policy.retryAfterCapMs);
-    policy.totalDeadlineMs = std::max(1, policy.totalDeadlineMs);
-    policy.perAttemptTimeoutMs = std::max(1, policy.perAttemptTimeoutMs);
+    policy.baseBackoffMs = std::clamp(policy.baseBackoffMs, 0, 60000);
+    policy.maxBackoffMs = std::clamp(policy.maxBackoffMs, policy.baseBackoffMs, 60000);
+    policy.retryAfterCapMs = std::clamp(policy.retryAfterCapMs, 0, 60000);
+    policy.totalDeadlineMs = std::clamp(policy.totalDeadlineMs, 1, 600000);
+    policy.perAttemptTimeoutMs = std::clamp(policy.perAttemptTimeoutMs, 1, 120000);
     m_retryPolicy = std::move(policy);
 }
 
