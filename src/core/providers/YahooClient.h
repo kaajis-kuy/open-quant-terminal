@@ -66,6 +66,7 @@ signals:
     void finished(const QString& requestId, const QByteArray& payload,
                   int httpStatus, const QString& errorMessage);
     void diagnosticsFinished(const oqt::providers::YahooRequestDiagnostics& diagnostics);
+    void retryScheduled(const QString& requestId, int delayMs);
 
 private:
     void startAttempt();
