@@ -172,12 +172,36 @@ private slots:
         QVERIFY2(oldFilter.has_value(), qPrintable(error));
         QVERIFY(oldFilter->events.isEmpty());
 
+        auto tieEarlier = fixture(QStringLiteral("tie-a"), 4.0);
+        tieEarlier.providerId = QStringLiteral("provider-b");
+        tieEarlier.eventId = QStringLiteral("us.jobs.2026-12");
+        tieEarlier.revisedAt = QDateTime::fromString(
+            QStringLiteral("2026-11-29T12:00:00Z"), Qt::ISODate);
+        auto tieLater = tieEarlier;
+        tieLater.revisionId = QStringLiteral("tie-z");
+        tieLater.forecastValue = 4.1;
+        QVERIFY2(store.upsertRevision(tieEarlier, &error), qPrintable(error));
+        QVERIFY2(store.upsertRevision(tieLater, &error), qPrintable(error));
+
+        query.geography.clear();
         query.asOfUtc = QDateTime::fromString(
             QStringLiteral("2026-11-29T18:00:00Z"), Qt::ISODate);
-        auto historical = store.queryLatestEvents(query, &error);
-        QVERIFY2(historical.has_value(), qPrintable(error));
-        QCOMPARE(historical->events.size(), qsizetype(1));
-        QCOMPARE(historical->events.first().revisionId, QStringLiteral("r1"));
+        query.pageSize = 1;
+        query.offset = 0;
+        auto firstHistoricalPage = store.queryLatestEvents(query, &error);
+        QVERIFY2(firstHistoricalPage.has_value(), qPrintable(error));
+        QCOMPARE(firstHistoricalPage->events.size(), qsizetype(1));
+        QCOMPARE(firstHistoricalPage->events.first().revisionId, QStringLiteral("r1"));
+        QVERIFY(firstHistoricalPage->hasMore);
+
+        query.offset = 1;
+        auto secondHistoricalPage = store.queryLatestEvents(query, &error);
+        QVERIFY2(secondHistoricalPage.has_value(), qPrintable(error));
+        QCOMPARE(secondHistoricalPage->events.size(), qsizetype(1));
+        QCOMPARE(secondHistoricalPage->events.first().providerId, QStringLiteral("provider-b"));
+        QCOMPARE(secondHistoricalPage->events.first().revisionId, QStringLiteral("tie-z"));
+        QVERIFY(!secondHistoricalPage->events.first().actualValue.has_value());
+        QVERIFY(!secondHistoricalPage->hasMore);
     }
 
 };
