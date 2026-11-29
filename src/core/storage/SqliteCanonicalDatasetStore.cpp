@@ -220,10 +220,31 @@ bool SqliteCanonicalDatasetStore::initializeSchema(QString* errorMessage) {
     }
     const int schemaVersion = version.value(0).toInt();
     version.finish();
-    if (schemaVersion > 2) {
+    if (schemaVersion > 3) {
         setError(errorMessage, QStringLiteral("economic database schema is newer than supported")); return false;
     }
-    if (schemaVersion == 2) return true;
+    if (schemaVersion == 3) return true;
+    if (schemaVersion == 2) {
+        if (!m_database.transaction()) {
+            setError(errorMessage, m_database.lastError().text()); return false;
+        }
+        QSqlQuery migration(m_database);
+        const QString createMacroEvents = QStringLiteral(
+            "CREATE TABLE macro_event_revisions (provider_id TEXT NOT NULL,event_id TEXT NOT NULL,"
+            "revision_id TEXT NOT NULL,source_url TEXT NOT NULL,event_type TEXT NOT NULL,geography TEXT NOT NULL,"
+            "scheduled_at_utc TEXT NOT NULL,timezone_id TEXT NOT NULL,actual_release_at_utc TEXT NOT NULL DEFAULT '',"
+            "actual_value REAL NULL,previous_value REAL NULL,forecast_value REAL NULL,unit TEXT NOT NULL,"
+            "status INTEGER NOT NULL,revised_at_utc TEXT NOT NULL,PRIMARY KEY(provider_id,event_id,revision_id))");
+        if (!migration.exec(createMacroEvents)
+            || !migration.exec(QStringLiteral("CREATE INDEX idx_macro_events_schedule ON macro_event_revisions(scheduled_at_utc,provider_id,event_id)"))
+            || !migration.exec(QStringLiteral("PRAGMA user_version = 3"))) {
+            setError(errorMessage, sqlError(migration)); m_database.rollback(); return false;
+        }
+        if (!m_database.commit()) {
+            setError(errorMessage, m_database.lastError().text()); m_database.rollback(); return false;
+        }
+        return true;
+    }
     if (!m_database.transaction()) {
         setError(errorMessage, m_database.lastError().text()); return false;
     }
@@ -256,7 +277,17 @@ bool SqliteCanonicalDatasetStore::initializeSchema(QString* errorMessage) {
     } else if (!query.exec(createObservations)) {
         setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
     }
-    if (!query.exec(QStringLiteral("PRAGMA user_version = 2"))) {
+    const QString createMacroEvents = QStringLiteral(
+        "CREATE TABLE macro_event_revisions (provider_id TEXT NOT NULL,event_id TEXT NOT NULL,"
+        "revision_id TEXT NOT NULL,source_url TEXT NOT NULL,event_type TEXT NOT NULL,geography TEXT NOT NULL,"
+        "scheduled_at_utc TEXT NOT NULL,timezone_id TEXT NOT NULL,actual_release_at_utc TEXT NOT NULL DEFAULT '',"
+        "actual_value REAL NULL,previous_value REAL NULL,forecast_value REAL NULL,unit TEXT NOT NULL,"
+        "status INTEGER NOT NULL,revised_at_utc TEXT NOT NULL,PRIMARY KEY(provider_id,event_id,revision_id))");
+    if (!query.exec(createMacroEvents)
+        || !query.exec(QStringLiteral("CREATE INDEX idx_macro_events_schedule ON macro_event_revisions(scheduled_at_utc,provider_id,event_id)"))) {
+        setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
+    }
+    if (!query.exec(QStringLiteral("PRAGMA user_version = 3"))) {
         setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
     }
     if (!m_database.commit()) {

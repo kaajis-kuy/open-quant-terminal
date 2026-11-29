@@ -36,6 +36,12 @@ add_executable(open-quant-terminal
     src/app/MainWindow.h
     src/core/data/CanonicalData.cpp
     src/core/data/CanonicalData.h
+    src/core/data/MacroEvent.cpp
+    src/core/data/MacroEvent.h
+    src/core/storage/SqliteMacroEventStore.cpp
+    src/core/storage/SqliteMacroEventStore.h
+    src/core/services/MacroEventIngestionService.cpp
+    src/core/services/MacroEventIngestionService.h
     src/core/data/CanonicalInstrument.h
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
@@ -818,6 +824,28 @@ if(OQT_BUILD_TESTS)
     )
     add_test(NAME tst_explorer_store_query_execution
              COMMAND tst_explorer_store_query_execution)
+
+
+    add_executable(tst_macro_event_store
+        tests/tst_macro_event_store.cpp
+        src/core/data/MacroEvent.cpp
+        src/core/data/MacroEvent.h
+        src/core/storage/SqliteMacroEventStore.cpp
+        src/core/storage/SqliteMacroEventStore.h
+        src/core/storage/SqliteCanonicalDatasetStore.cpp
+        src/core/storage/SqliteCanonicalDatasetStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/services/MacroEventIngestionService.cpp
+        src/core/services/MacroEventIngestionService.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/CatalogData.h
+        src/application/ExplorerQuerySpecification.h
+    )
+    target_link_libraries(tst_macro_event_store PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_macro_event_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_macro_event_store COMMAND tst_macro_event_store)
 
     add_executable(tst_provider_catalog_and_port
         tests/tst_provider_catalog_and_port.cpp
