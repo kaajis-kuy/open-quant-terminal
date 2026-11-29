@@ -152,6 +152,8 @@ if(OQT_BUILD_TESTS)
     add_executable(tst_sqlite_market_data_store
         tests/tst_sqlite_market_data_store.cpp
         src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
         src/core/data/MarketData.cpp
         src/core/data/MarketData.h
@@ -178,6 +180,8 @@ if(OQT_BUILD_TESTS)
         src/core/services/MarketDataIngestionService.cpp
         src/core/services/MarketDataIngestionService.h
         src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
         src/core/providers/ProviderAdapter.cpp
         src/core/providers/ProviderAdapter.h
@@ -491,6 +495,8 @@ if(OQT_BUILD_TESTS)
         src/core/services/MarketDataIngestionService.cpp
         src/core/services/MarketDataIngestionService.h
         src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
         src/core/providers/YahooPipeline.cpp
         src/core/providers/YahooPipeline.h
@@ -533,6 +539,8 @@ if(OQT_BUILD_TESTS)
         src/core/services/EconomicDataIngestionService.cpp
         src/core/services/EconomicDataIngestionService.h
         src/core/storage/SqliteCanonicalDatasetStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteCanonicalDatasetStore.h
         src/core/providers/ProviderAdapter.cpp
         src/core/providers/ProviderAdapter.h
@@ -566,6 +574,8 @@ if(OQT_BUILD_TESTS)
         src/core/services/EconomicDataIngestionService.cpp
         src/core/services/EconomicDataIngestionService.h
         src/core/storage/SqliteCanonicalDatasetStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteCanonicalDatasetStore.h
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
@@ -614,6 +624,8 @@ if(OQT_BUILD_TESTS)
         src/core/storage/SqliteCanonicalDatasetStore.cpp
         src/core/storage/SqliteCanonicalDatasetStore.h
         src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
@@ -679,6 +691,8 @@ if(OQT_BUILD_TESTS)
     add_executable(tst_explorer_store_query_execution
         tests/tst_explorer_store_query_execution.cpp
         src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
         src/core/storage/SqliteCanonicalDatasetStore.cpp
         src/core/storage/SqliteCanonicalDatasetStore.h
