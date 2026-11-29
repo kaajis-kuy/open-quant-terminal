@@ -1,7 +1,7 @@
 # Batch 4 — Shared Research UI & Market Workspace
 
 - Date: 2026-11-29
-- Status: Source audit complete; scope proposal only. No Batch 4 implementation has started.
+- Status: Batch 4A accepted; Batch 4B source audit complete; 4B implementation awaits maintainer acceptance.
 - Roadmap mapping: R2 — Shared research UI and market workspace.
 - Stacked planning branch: `planning/batch-4-market-workspace`.
 - Base: Batch 3 accepted branch head `ac127f40eb5e6b6069123950369e51ff57f85377` (documentation/acceptance sync on top of the CI-verified Batch 3 code).
@@ -26,7 +26,7 @@ Verified at the Batch 3 branch head:
 - `ExplorerFilterPanel` is a reusable Qt component for dynamic filters and sorting, with independent state per explorer.
 - Application query boundaries exist for market/economic data and catalog queries; UI does not directly own SQLite/provider clients.
 - Market and Economic SQLite stores expose bounded, deterministic reads and local persisted-data catalogs.
-- Catalog selectors already load stored instruments/datasets and support pagination.
+- Catalog selectors already load stored instruments/datasets and support pagination; the application and SQLite query APIs accept search text, but MainWindow currently passes an empty search string.
 - A `RefreshTaskController` application interface exists. `AppCompositionRoot` implements market/economic refresh start and cancellation.
 - UI has independent refresh actions, cancellation, task status and indeterminate progress presentation.
 - A custom `OqtChartWidget` renders market candles and economic observations and is populated from explorer query results.
@@ -36,7 +36,11 @@ Verified at the Batch 3 branch head:
 
 - `OqtChartWidget` is private to `MainWindow.cpp`; it is not yet a reusable chart component/API for dashboard tiles or future research views.
 - Existing chart tests verify widget presence, but the acceptance suite should add stronger data-to-render-model tests, empty/invalid series behavior and axis/time-range edge cases.
-- Catalog query APIs accept search text, but the current MainWindow catalog selectors call them with an empty search string; a user-facing search workflow is not established.
+- MainWindow has no user-facing search controls for either persisted catalog, despite search support in the application and SQLite layers.
+- Persisted catalog read models already contain source URL/attribution, retrieval time, quality, partial/truncated flags and latest/earliest period metadata, but the selector labels expose only a small subset.
+- Application provider descriptor catalogs already exist for Yahoo Finance, BLS and FRED and are exposed from AppCompositionRoot; their capability/availability/authentication metadata is not displayed in the UI.
+- FRED is registered as requiring API configuration; BLS and Yahoo Finance are declared enabled. FRED and BLS both declare dataset discovery unsupported. These are static declarations, not remote discovery or exhaustive coverage.
+- SQL LIKE wildcard behavior for `%` and `_` is not specified/tested and must be made explicit before 4B implementation.
 - The UI does not yet expose a clear provider capability/coverage view for each instrument or dataset.
 - No watchlist domain model or local watchlist persistence workflow was found in the audited application/UI boundaries.
 - No local alert rule/evaluation/notification workflow was found.
@@ -73,7 +77,7 @@ Keep the work as cohesive vertical slices; do not implement all R2 features in o
 - Add market overview/FX/pulse only when supported by verified provider coverage and explicit source/freshness metadata.
 - Do not fabricate missing market data or imply complete global coverage.
 
-These are proposed slices, not approved implementation scope. The maintainer may narrow, reorder or defer them.
+4A is accepted. 4B is source-audited in [BATCH_4B_CATALOG_DISCOVERY_AUDIT.md](BATCH_4B_CATALOG_DISCOVERY_AUDIT.md) and awaits maintainer acceptance before implementation. 4C–4D remain roadmap proposals.
 
 ## 5. Batch 4 constraints
 
