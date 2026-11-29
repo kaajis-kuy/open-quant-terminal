@@ -661,6 +661,21 @@ if(OQT_BUILD_TESTS)
     add_test(NAME tst_explorer_query_specification
              COMMAND tst_explorer_query_specification)
 
+    add_executable(tst_explorer_sql_query_builder
+        tests/tst_explorer_sql_query_builder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/application/ExplorerQuerySpecification.h
+    )
+    target_link_libraries(tst_explorer_sql_query_builder
+        PRIVATE Qt6::Test Qt6::Core
+    )
+    target_include_directories(tst_explorer_sql_query_builder
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(NAME tst_explorer_sql_query_builder
+             COMMAND tst_explorer_sql_query_builder)
+
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
