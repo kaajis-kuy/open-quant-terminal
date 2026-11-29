@@ -1038,7 +1038,12 @@ SqliteMarketDataStore::loadInstrumentCatalog(
     }
 
     const QString filter = searchText.trimmed();
-    const QString pattern = filter.isEmpty() ? QStringLiteral("") : QStringLiteral("%") + filter + QStringLiteral("%");
+    QString escapedFilter = filter;
+    escapedFilter.replace(QStringLiteral("\\"), QStringLiteral("\\\\"));
+    escapedFilter.replace(QStringLiteral("%"), QStringLiteral("\\%"));
+    escapedFilter.replace(QStringLiteral("_"), QStringLiteral("\\_"));
+    const QString pattern = filter.isEmpty()
+        ? QStringLiteral("") : QStringLiteral("%") + escapedFilter + QStringLiteral("%");
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral(
         "SELECT s.provider_id,s.instrument_id,s.provider_symbol,s.interval,"
@@ -1047,8 +1052,7 @@ SqliteMarketDataStore::loadInstrumentCatalog(
         "s.is_partial,s.is_truncated "
         "FROM market_series s LEFT JOIN market_bars b "
         "ON b.provider_id=s.provider_id AND b.instrument_id=s.instrument_id AND b.interval=s.interval "
-        "WHERE (?='' OR s.provider_id LIKE ? OR s.instrument_id LIKE ? "
-        "OR s.provider_symbol LIKE ? OR s.interval LIKE ?) "
+        "WHERE (?='' OR s.provider_id COLLATE NOCASE LIKE ? ESCAPE '\\' OR s.instrument_id COLLATE NOCASE LIKE ? ESCAPE '\\' OR s.provider_symbol COLLATE NOCASE LIKE ? ESCAPE '\\' OR s.interval COLLATE NOCASE LIKE ? ESCAPE '\\') "
         "GROUP BY s.provider_id,s.instrument_id,s.interval "
         "ORDER BY s.provider_id ASC,s.instrument_id ASC,s.interval ASC LIMIT ? OFFSET ?"));
     // Bind the normalized pattern for the empty-search predicate as well.

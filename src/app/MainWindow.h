@@ -3,12 +3,11 @@
 #include <QMainWindow>
 
 #include "application/ExplorerQuerySpecification.h"
-#include "app/ResearchChartWidget.h"
 
 
 namespace oqt::providers { struct AdapterResult; }
 
-namespace oqt::application { class RefreshTaskController; }
+namespace oqt::application { class RefreshTaskController; class ProviderCatalog; class EconomicProviderCatalog; }
 
 namespace oqt::application {
 class MarketExplorerQuery;
@@ -25,7 +24,7 @@ class QTableWidget;
 class QPushButton;
 class QProgressBar;
 class QDateEdit;
-namespace oqt::app { class ExplorerFilterPanel; }
+namespace oqt::app { class ExplorerFilterPanel; class ResearchChartWidget; }
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -34,6 +33,8 @@ class MainWindow final : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+    void setProviderCatalogs(const oqt::application::ProviderCatalog* market,
+                             const oqt::application::EconomicProviderCatalog* economic);
     MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                oqt::application::EconomicDataExplorerQuery* economicQuery,
                QWidget* parent = nullptr);
@@ -94,6 +95,11 @@ private:
     QProgressBar* m_refreshProgress = nullptr;
     QLabel* m_refreshTaskLabel = nullptr;
 
+    QLineEdit* m_marketCatalogSearch = nullptr;
+    QPushButton* m_marketCatalogSearchButton = nullptr;
+    QPushButton* m_marketCatalogClearButton = nullptr;
+    QLabel* m_marketCatalogDetails = nullptr;
+    const oqt::application::ProviderCatalog* m_providerCatalog = nullptr;
     QComboBox* m_marketCatalogSelector = nullptr;
     QPushButton* m_marketCatalogPrevious = nullptr;
     QPushButton* m_marketCatalogNext = nullptr;
@@ -118,6 +124,11 @@ private:
     QString m_marketActiveInterval;
     bool m_marketHasLoadedQuery = false;
 
+    QLineEdit* m_economicCatalogSearch = nullptr;
+    QPushButton* m_economicCatalogSearchButton = nullptr;
+    QPushButton* m_economicCatalogClearButton = nullptr;
+    QLabel* m_economicCatalogDetails = nullptr;
+    const oqt::application::EconomicProviderCatalog* m_economicProviderCatalog = nullptr;
     QComboBox* m_economicCatalogSelector = nullptr;
     QPushButton* m_economicCatalogPrevious = nullptr;
     QPushButton* m_economicCatalogNext = nullptr;

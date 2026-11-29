@@ -124,6 +124,38 @@ private slots:
         QVERIFY(!second->hasMore);
     }
 
+
+    void searchesPersistedCatalogsCaseInsensitivelyAndTreatsLikeTokensLiterally() {
+        QString error;
+        SqliteMarketDataStore market(QStringLiteral(":memory:"));
+        QVERIFY2(market.open(&error), qPrintable(error));
+        const auto marketSource = marketFixture();
+        QVERIFY2(market.saveSeries(marketSource, &error), qPrintable(error));
+        const auto marketMatch = market.loadInstrumentCatalog(QStringLiteral("tEsT"), 10, 0, &error);
+        QVERIFY2(marketMatch.has_value(), qPrintable(error));
+        QCOMPARE(marketMatch->entries.size(), 1);
+        const auto marketPercent = market.loadInstrumentCatalog(QStringLiteral("%"), 10, 0, &error);
+        QVERIFY2(marketPercent.has_value(), qPrintable(error));
+        QVERIFY(marketPercent->entries.isEmpty());
+        const auto marketUnderscore = market.loadInstrumentCatalog(QStringLiteral("__"), 10, 0, &error);
+        QVERIFY2(marketUnderscore.has_value(), qPrintable(error));
+        QVERIFY(marketUnderscore->entries.isEmpty());
+
+        SqliteCanonicalDatasetStore economic(QStringLiteral(":memory:"));
+        QVERIFY2(economic.open(&error), qPrintable(error));
+        const auto economicSource = economicFixture();
+        QVERIFY2(economic.upsertDataset(economicSource, nullptr, &error), qPrintable(error));
+        const auto economicMatch = economic.loadDatasetCatalog(QStringLiteral("DATASET"), 10, 0, &error);
+        QVERIFY2(economicMatch.has_value(), qPrintable(error));
+        QCOMPARE(economicMatch->entries.size(), 1);
+        const auto economicPercent = economic.loadDatasetCatalog(QStringLiteral("%"), 10, 0, &error);
+        QVERIFY2(economicPercent.has_value(), qPrintable(error));
+        QVERIFY(economicPercent->entries.isEmpty());
+        const auto economicUnderscore = economic.loadDatasetCatalog(QStringLiteral("__"), 10, 0, &error);
+        QVERIFY2(economicUnderscore.has_value(), qPrintable(error));
+        QVERIFY(economicUnderscore->entries.isEmpty());
+    }
+
     void rejectsWrongDomainAndMissingDataset() {
         SqliteMarketDataStore market(QStringLiteral(":memory:"));
         QString error;

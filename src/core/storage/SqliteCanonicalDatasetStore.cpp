@@ -725,7 +725,12 @@ SqliteCanonicalDatasetStore::loadDatasetCatalog(
     }
 
     const QString filter = searchText.trimmed();
-    const QString pattern = filter.isEmpty() ? QStringLiteral("") : QStringLiteral("%") + filter + QStringLiteral("%");
+    QString escapedFilter = filter;
+    escapedFilter.replace(QStringLiteral("\\"), QStringLiteral("\\\\"));
+    escapedFilter.replace(QStringLiteral("%"), QStringLiteral("\\%"));
+    escapedFilter.replace(QStringLiteral("_"), QStringLiteral("\\_"));
+    const QString pattern = filter.isEmpty()
+        ? QStringLiteral("") : QStringLiteral("%") + escapedFilter + QStringLiteral("%");
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral(
         "SELECT d.provider_id,d.dataset_id,d.schema_version,COUNT(o.period),"
@@ -733,7 +738,7 @@ SqliteCanonicalDatasetStore::loadDatasetCatalog(
         "d.quality_status,d.is_partial,d.is_truncated "
         "FROM economic_datasets d LEFT JOIN economic_observations o "
         "ON o.provider_id=d.provider_id AND o.dataset_id=d.dataset_id "
-        "WHERE (?='' OR d.provider_id LIKE ? OR d.dataset_id LIKE ?) "
+        "WHERE (?='' OR d.provider_id COLLATE NOCASE LIKE ? ESCAPE '\\' OR d.dataset_id COLLATE NOCASE LIKE ? ESCAPE '\\') "
         "GROUP BY d.provider_id,d.dataset_id "
         "ORDER BY d.provider_id ASC,d.dataset_id ASC LIMIT ? OFFSET ?"));
     // Bind the normalized pattern for the empty-search predicate as well.

@@ -1,17 +1,29 @@
 #include "app/MainWindow.h"
 #include "app/ExplorerFilterPanel.h"
+#include "app/ResearchChartWidget.h"
 
 #include "application/DataExplorerQueries.h"
 #include "application/ExplorerCsvExporter.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
 #include "application/MacroCalendarQuery.h"
+#include "application/ProviderCatalog.h"
+#include "application/EconomicProviderCatalog.h"
 
 #include <QHeaderView>
 #include <QAction>
 #include <QMenu>
 #include <QFileDialog>
 #include <QSaveFile>
+#include <QPainter>
+#include <QPaintEvent>
+#include <QMap>
+#include <QPointF>
+#include <QColor>
+#include <QPolygonF>
+#include <QSizePolicy>
+#include <QStringList>
+#include <limits>
 #include <utility>
 #include <QComboBox>
 #include <QDateEdit>
@@ -109,9 +121,78 @@ QString macroEventStatusText(oqt::data::MacroEventStatus status) {
     return QStringLiteral("Unknown");
 }
 
+
+QString marketAvailabilityText(oqt::application::ProviderAvailability value) {
+    using A = oqt::application::ProviderAvailability;
+    switch (value) {
+    case A::Enabled: return QStringLiteral("Enabled");
+    case A::Disabled: return QStringLiteral("Disabled");
+    case A::RequiresConfiguration: return QStringLiteral("Requires configuration");
+    case A::TermsReview: return QStringLiteral("Terms review required");
+    }
+    return QStringLiteral("Unknown");
+}
+QString marketAuthenticationText(oqt::application::ProviderAuthentication value) {
+    using A = oqt::application::ProviderAuthentication;
+    switch (value) {
+    case A::None: return QStringLiteral("None");
+    case A::ApiKey: return QStringLiteral("API key");
+    case A::OAuth: return QStringLiteral("OAuth");
+    case A::Session: return QStringLiteral("Session");
+    }
+    return QStringLiteral("Unknown");
+}
+QString economicAvailabilityText(oqt::application::EconomicProviderAvailability value) {
+    using A = oqt::application::EconomicProviderAvailability;
+    switch (value) {
+    case A::Enabled: return QStringLiteral("Enabled");
+    case A::Disabled: return QStringLiteral("Disabled");
+    case A::RequiresConfiguration: return QStringLiteral("Requires configuration");
+    case A::TermsReview: return QStringLiteral("Terms review required");
+    }
+    return QStringLiteral("Unknown");
+}
+QString economicAuthenticationText(oqt::application::EconomicProviderAuthentication value) {
+    using A = oqt::application::EconomicProviderAuthentication;
+    switch (value) {
+    case A::None: return QStringLiteral("None");
+    case A::ApiKey: return QStringLiteral("API key");
+    case A::OAuth: return QStringLiteral("OAuth");
+    }
+    return QStringLiteral("Unknown");
+}
+QString marketCapabilityText(const oqt::application::ProviderDescriptor* descriptor) {
+    if (!descriptor) return QStringLiteral("Provider capabilities: unknown (no application descriptor)");
+    const auto& caps = descriptor->capabilities;
+    return QStringList{
+        QStringLiteral("Provider: %1").arg(descriptor->displayName),
+        QStringLiteral("Availability: %1").arg(marketAvailabilityText(descriptor->availability)),
+        QStringLiteral("Authentication: %1").arg(marketAuthenticationText(descriptor->authentication)),
+        QStringLiteral("Operations: %1").arg(caps.operations.join(", ")),
+        QStringLiteral("Asset classes: %1").arg(caps.assetClasses.join(", ")),
+        QStringLiteral("Intervals: %1").arg(caps.intervals.join(", ")),
+        QStringLiteral("Historical ranges: %1").arg(caps.supportsHistoricalRanges ? QStringLiteral("Yes") : QStringLiteral("No")),
+        QStringLiteral("Attribution: %1").arg(descriptor->attribution.isEmpty() ? QStringLiteral("Not declared") : descriptor->attribution),
+        QStringLiteral("Terms: %1").arg(descriptor->termsUrl.isEmpty() ? QStringLiteral("Not declared") : descriptor->termsUrl)
+    }.join(QLatin1Char('\n'));
+}
+QString economicCapabilityText(const oqt::application::EconomicProviderDescriptor* descriptor) {
+    if (!descriptor) return QStringLiteral("Provider capabilities: unknown (no application descriptor)");
+    const auto& caps = descriptor->capabilities;
+    return QStringList{
+        QStringLiteral("Provider: %1").arg(descriptor->displayName),
+        QStringLiteral("Availability: %1").arg(economicAvailabilityText(descriptor->availability)),
+        QStringLiteral("Authentication: %1").arg(economicAuthenticationText(descriptor->authentication)),
+        QStringLiteral("Operations: %1").arg(caps.operations.join(", ")),
+        QStringLiteral("Frequencies: %1").arg(caps.frequencies.join(", ")),
+        QStringLiteral("Date ranges: %1").arg(caps.supportsDateRanges ? QStringLiteral("Yes") : QStringLiteral("No")),
+        QStringLiteral("Vintages: %1").arg(caps.supportsVintages ? QStringLiteral("Yes") : QStringLiteral("No")),
+        QStringLiteral("Remote dataset discovery: %1").arg(caps.supportsDatasetDiscovery ? QStringLiteral("Declared") : QStringLiteral("Not supported")),
+        QStringLiteral("Attribution: %1").arg(descriptor->attribution.isEmpty() ? QStringLiteral("Not declared") : descriptor->attribution),
+        QStringLiteral("Terms: %1").arg(descriptor->termsUrl.isEmpty() ? QStringLiteral("Not declared") : descriptor->termsUrl)
+    }.join(QLatin1Char('\n'));
+}
 } // namespace
-
-
 
 
 MainWindow::MainWindow(QWidget* parent)
@@ -208,6 +289,18 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     // Market Explorer: application query only; no provider or SQLite access in UI.
     auto* marketPage = new QWidget(tabs);
     auto* marketLayout = new QVBoxLayout(marketPage);
+    auto* marketCatalogSearchRow = new QHBoxLayout();
+    m_marketCatalogSearch = new QLineEdit(marketPage);
+    m_marketCatalogSearch->setObjectName("marketCatalogSearchInput");
+    m_marketCatalogSearch->setPlaceholderText("Search stored instruments (provider, ID, symbol, interval)");
+    m_marketCatalogSearchButton = new QPushButton(QStringLiteral("Search"), marketPage);
+    m_marketCatalogSearchButton->setObjectName("marketCatalogSearchButton");
+    m_marketCatalogClearButton = new QPushButton(QStringLiteral("Clear"), marketPage);
+    m_marketCatalogClearButton->setObjectName("marketCatalogClearButton");
+    marketCatalogSearchRow->addWidget(m_marketCatalogSearch, 1);
+    marketCatalogSearchRow->addWidget(m_marketCatalogSearchButton);
+    marketCatalogSearchRow->addWidget(m_marketCatalogClearButton);
+    marketLayout->addLayout(marketCatalogSearchRow);
     m_marketCatalogSelector = new QComboBox(marketPage);
     m_marketCatalogSelector->setObjectName("marketCatalogSelector");
     m_marketCatalogSelector->addItem(QStringLiteral("Select a stored instrument…"));
@@ -227,6 +320,17 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     marketCatalogNavigation->addWidget(m_marketCatalogNext);
     marketCatalogNavigation->addStretch(1);
     marketLayout->addLayout(marketCatalogNavigation);
+    m_marketCatalogDetails = new QLabel(QStringLiteral("Select a stored instrument to inspect provenance and provider capabilities."), marketPage);
+    m_marketCatalogDetails->setObjectName("marketCatalogDetails");
+    m_marketCatalogDetails->setWordWrap(true);
+    marketLayout->addWidget(m_marketCatalogDetails);
+    const auto searchMarketCatalog = [this] { loadMarketCatalogPage(0); };
+    QObject::connect(m_marketCatalogSearchButton, &QPushButton::clicked, this, searchMarketCatalog);
+    QObject::connect(m_marketCatalogSearch, &QLineEdit::returnPressed, this, searchMarketCatalog);
+    QObject::connect(m_marketCatalogClearButton, &QPushButton::clicked, this, [this] {
+        m_marketCatalogSearch->clear();
+        loadMarketCatalogPage(0);
+    });
     QObject::connect(m_marketCatalogPrevious, &QPushButton::clicked, this, [this] {
         loadMarketCatalogPage(qMax<qint64>(0, m_marketCatalogOffset - 500));
     });
@@ -351,6 +455,18 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     // Economic Explorer: FRED datasets already persisted by the ingestion pipeline.
     auto* economicPage = new QWidget(tabs);
     auto* economicLayout = new QVBoxLayout(economicPage);
+    auto* economicCatalogSearchRow = new QHBoxLayout();
+    m_economicCatalogSearch = new QLineEdit(economicPage);
+    m_economicCatalogSearch->setObjectName("economicCatalogSearchInput");
+    m_economicCatalogSearch->setPlaceholderText("Search stored datasets (provider or dataset ID)");
+    m_economicCatalogSearchButton = new QPushButton(QStringLiteral("Search"), economicPage);
+    m_economicCatalogSearchButton->setObjectName("economicCatalogSearchButton");
+    m_economicCatalogClearButton = new QPushButton(QStringLiteral("Clear"), economicPage);
+    m_economicCatalogClearButton->setObjectName("economicCatalogClearButton");
+    economicCatalogSearchRow->addWidget(m_economicCatalogSearch, 1);
+    economicCatalogSearchRow->addWidget(m_economicCatalogSearchButton);
+    economicCatalogSearchRow->addWidget(m_economicCatalogClearButton);
+    economicLayout->addLayout(economicCatalogSearchRow);
     m_economicCatalogSelector = new QComboBox(economicPage);
     m_economicCatalogSelector->setObjectName("economicCatalogSelector");
     m_economicCatalogSelector->addItem(QStringLiteral("Select a stored dataset…"));
@@ -370,6 +486,17 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     economicCatalogNavigation->addWidget(m_economicCatalogNext);
     economicCatalogNavigation->addStretch(1);
     economicLayout->addLayout(economicCatalogNavigation);
+    m_economicCatalogDetails = new QLabel(QStringLiteral("Select a stored dataset to inspect provenance and provider capabilities."), economicPage);
+    m_economicCatalogDetails->setObjectName("economicCatalogDetails");
+    m_economicCatalogDetails->setWordWrap(true);
+    economicLayout->addWidget(m_economicCatalogDetails);
+    const auto searchEconomicCatalog = [this] { loadEconomicCatalogPage(0); };
+    QObject::connect(m_economicCatalogSearchButton, &QPushButton::clicked, this, searchEconomicCatalog);
+    QObject::connect(m_economicCatalogSearch, &QLineEdit::returnPressed, this, searchEconomicCatalog);
+    QObject::connect(m_economicCatalogClearButton, &QPushButton::clicked, this, [this] {
+        m_economicCatalogSearch->clear();
+        loadEconomicCatalogPage(0);
+    });
     QObject::connect(m_economicCatalogPrevious, &QPushButton::clicked, this, [this] {
         loadEconomicCatalogPage(qMax<qint64>(0, m_economicCatalogOffset - 500));
     });
@@ -667,11 +794,12 @@ void MainWindow::loadCatalogSelectors() {
 void MainWindow::loadMarketCatalogPage(qint64 offset) {
     if (!m_marketCatalog) return;
     QString error;
-    const auto page = m_marketCatalog->execute({}, 500, offset, &error);
+    const auto page = m_marketCatalog->execute(m_marketCatalogSearch->text(), 500, offset, &error);
     m_marketCatalogSelector->clear();
     if (!page) {
         m_marketCatalogSelector->addItem(QStringLiteral("Instrument catalog unavailable"));
         m_marketCatalogSelector->setToolTip(error);
+        m_marketCatalogDetails->setText(QStringLiteral("Catalog unavailable: %1").arg(error));
         m_marketCatalogSelector->setEnabled(false);
         m_marketCatalogPrevious->setEnabled(false);
         m_marketCatalogNext->setEnabled(false);
@@ -688,8 +816,21 @@ void MainWindow::loadMarketCatalogPage(qint64 offset) {
         const QString label = QStringLiteral("%1 · %2 — %3 (%4 candles)")
             .arg(entry.providerSymbol, entry.interval, entry.providerId)
             .arg(entry.candleCount);
+        const QString retrieved = entry.retrievedAt.isValid()
+            ? entry.retrievedAt.toUTC().toString(Qt::ISODateWithMs) : QStringLiteral("Unknown");
+        const QString latest = entry.latestCandleAt.isValid()
+            ? entry.latestCandleAt.toUTC().toString(Qt::ISODateWithMs) : QStringLiteral("Unknown");
+        const QString metadata = QStringLiteral("Instrument: %1 | Currency: %2 | Candles: %3 | Latest candle: %4 | Retrieved: %5 | Quality: %6 | Partial: %7 | Truncated: %8 | Source: %9")
+            .arg(entry.instrumentId)
+            .arg(entry.currency.isEmpty() ? QStringLiteral("Unknown") : entry.currency)
+            .arg(entry.candleCount).arg(latest).arg(retrieved).arg(qualityText(entry.qualityStatus))
+            .arg(entry.isPartial ? QStringLiteral("Yes") : QStringLiteral("No"))
+            .arg(entry.isTruncated ? QStringLiteral("Yes") : QStringLiteral("No"))
+            .arg(entry.sourceUrl.isEmpty() ? QStringLiteral("Not declared") : entry.sourceUrl);
+        const int itemIndex = m_marketCatalogSelector->count();
         m_marketCatalogSelector->addItem(label, QVariantList{
             entry.providerId, entry.instrumentId, entry.interval, entry.providerSymbol});
+        m_marketCatalogSelector->setItemData(itemIndex, metadata, Qt::ToolTipRole);
     }
     m_marketCatalogSelector->setEnabled(!page->entries.isEmpty());
     m_marketCatalogPrevious->setEnabled(m_marketCatalogOffset > 0);
@@ -703,11 +844,12 @@ void MainWindow::loadMarketCatalogPage(qint64 offset) {
 void MainWindow::loadEconomicCatalogPage(qint64 offset) {
     if (!m_economicCatalog) return;
     QString error;
-    const auto page = m_economicCatalog->execute({}, 500, offset, &error);
+    const auto page = m_economicCatalog->execute(m_economicCatalogSearch->text(), 500, offset, &error);
     m_economicCatalogSelector->clear();
     if (!page) {
         m_economicCatalogSelector->addItem(QStringLiteral("Dataset catalog unavailable"));
         m_economicCatalogSelector->setToolTip(error);
+        m_economicCatalogDetails->setText(QStringLiteral("Catalog unavailable: %1").arg(error));
         m_economicCatalogSelector->setEnabled(false);
         m_economicCatalogPrevious->setEnabled(false);
         m_economicCatalogNext->setEnabled(false);
@@ -724,8 +866,21 @@ void MainWindow::loadEconomicCatalogPage(qint64 offset) {
         const QString label = QStringLiteral("%1 — %2 (%3 observations)")
             .arg(entry.datasetId, entry.providerId)
             .arg(entry.observationCount);
-        m_economicCatalogSelector->addItem(label, QVariantList{
-            entry.providerId, entry.datasetId});
+        const QString retrieved = entry.retrievedAt.isValid()
+            ? entry.retrievedAt.toUTC().toString(Qt::ISODateWithMs) : QStringLiteral("Unknown");
+        const QString periodRange = entry.earliestPeriod.isValid() && entry.latestPeriod.isValid()
+            ? QStringLiteral("%1 – %2").arg(entry.earliestPeriod.toString(Qt::ISODate), entry.latestPeriod.toString(Qt::ISODate))
+            : QStringLiteral("Unknown");
+        const QString metadata = QStringLiteral("Schema: %1 | Observations: %2 | Period range: %3 | Retrieved: %4 | Quality: %5 | Partial: %6 | Truncated: %7 | Attribution ID: %8 | Source: %9")
+            .arg(entry.schemaVersion.isEmpty() ? QStringLiteral("Unknown") : entry.schemaVersion)
+            .arg(entry.observationCount).arg(periodRange).arg(retrieved).arg(qualityText(entry.qualityStatus))
+            .arg(entry.isPartial ? QStringLiteral("Yes") : QStringLiteral("No"))
+            .arg(entry.isTruncated ? QStringLiteral("Yes") : QStringLiteral("No"))
+            .arg(entry.attributionId.isEmpty() ? QStringLiteral("Not declared") : entry.attributionId)
+            .arg(entry.sourceUrl.isEmpty() ? QStringLiteral("Not declared") : entry.sourceUrl);
+        const int itemIndex = m_economicCatalogSelector->count();
+        m_economicCatalogSelector->addItem(label, QVariantList{entry.providerId, entry.datasetId});
+        m_economicCatalogSelector->setItemData(itemIndex, metadata, Qt::ToolTipRole);
     }
     m_economicCatalogSelector->setEnabled(!page->entries.isEmpty());
     m_economicCatalogPrevious->setEnabled(m_economicCatalogOffset > 0);
@@ -744,6 +899,9 @@ void MainWindow::selectMarketCatalogEntry(int index) {
     m_marketInstrument->setText(values.at(1).toString());
     m_marketInterval->setText(values.at(2).toString());
     m_marketProviderSymbol = values.size() > 3 ? values.at(3).toString() : QString();
+    const auto* descriptor = m_providerCatalog ? m_providerCatalog->provider(values.at(0).toString()) : nullptr;
+    m_marketCatalogDetails->setText(m_marketCatalogSelector->itemData(index, Qt::ToolTipRole).toString()
+        + QStringLiteral("\n") + marketCapabilityText(descriptor));
     m_marketTableOffset = 0;
     m_marketTablePrevious->setEnabled(false);
     m_marketTableNext->setEnabled(false);
@@ -756,6 +914,10 @@ void MainWindow::selectEconomicCatalogEntry(int index) {
     if (values.size() != 2) return;
     m_economicProvider->setText(values.at(0).toString());
     m_economicDataset->setText(values.at(1).toString());
+    const auto* descriptor = m_economicProviderCatalog
+        ? m_economicProviderCatalog->provider(values.at(0).toString()) : nullptr;
+    m_economicCatalogDetails->setText(m_economicCatalogSelector->itemData(index, Qt::ToolTipRole).toString()
+        + QStringLiteral("\n") + economicCapabilityText(descriptor));
     m_economicTableOffset = 0;
     m_economicTablePrevious->setEnabled(false);
     m_economicTableNext->setEnabled(false);
@@ -840,6 +1002,14 @@ void MainWindow::handleEconomicRefreshFinished(
         statusBar()->showMessage(QStringLiteral("Economic refresh failed: %1").arg(message));
     }
     updateRefreshTaskUi();
+}
+
+
+void MainWindow::setProviderCatalogs(
+    const oqt::application::ProviderCatalog* market,
+    const oqt::application::EconomicProviderCatalog* economic) {
+    m_providerCatalog = market;
+    m_economicProviderCatalog = economic;
 }
 
 void MainWindow::loadMarketSeries() {

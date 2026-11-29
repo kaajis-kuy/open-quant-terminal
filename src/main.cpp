@@ -20,6 +20,8 @@ int main(int argc, char* argv[]) {
                        composition.economicDatasetCatalogQuery(),
                        &composition,
                        composition.macroCalendarQuery());
+    window.setProviderCatalogs(&composition.providerCatalog(),
+                               &composition.economicProviderCatalog());
     const QString marketState = composition.marketStatus().available
         ? QStringLiteral("Market data: available")
         : QStringLiteral("Market data: disabled");
