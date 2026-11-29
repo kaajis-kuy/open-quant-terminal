@@ -138,3 +138,14 @@ The maintainer approved the proposed 4B implementation boundary on 2026-11-30. I
 - UI work: independent explicit-submit search controls for Market and Economic catalogs; each search resets its own offset to zero; persisted provenance/freshness/quality/partial metadata and provider descriptor details are presented separately.
 - Provider capability presentation uses only existing application-owned descriptors. Missing descriptors remain explicitly unknown; no remote discovery is implied.
 - Current validation status: implementation and test coverage in progress; CI not yet verified.
+
+
+## 10. Implementation and exact-head verification (2026-11-30)
+
+- Implementation is present on `feature/batch-4b-catalog-discovery`: independent explicit-submit Market/Economic local catalog search, per-catalog offset reset, bounded pagination, persisted provenance/freshness/quality/partial/truncated metadata, and read-only capability details from existing descriptors.
+- Search uses trimmed, ASCII case-insensitive literal substring matching. SQL values remain bound; backslash, `%` and `_` are escaped as literal characters. Ordering remains deterministic.
+- Unknown provider descriptors are displayed as unknown. No remote discovery, new provider, credential UI, schema, database, polling or out-of-scope workspace feature was added.
+- Exact branch HEAD verified by Push CI checkout: `05bbd55c8e1e2d82309c0052af275e1abf055ba5`.
+- Push workflow #46292878412: Configure, Build and Run tests SUCCESS; 34/34 tests passed, 0 failed.
+- PR workflow #46292883104: Configure, Build and Run tests SUCCESS; PR merge checkout included head `05bbd55c8e1e2d82309c0052af275e1abf055ba5` on accepted base `bca4ca1334ba287972dd3322a21b9c8bd7aef127`; 34/34 tests passed, 0 failed.
+- Implementation/CI verification is complete; final maintainer acceptance remains a separate gate. PR #27 remains Draft/Open/Unmerged. X230 verification remains deferred until after Batch 6 / release-candidate stage.
