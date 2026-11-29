@@ -141,6 +141,15 @@ private slots:
         QVERIFY2(marketUnderscore.has_value(), qPrintable(error));
         QVERIFY(marketUnderscore->entries.isEmpty());
 
+        auto escapedMarketSource = marketFixture();
+        escapedMarketSource.providerId = QStringLiteral("slash\\provider");
+        escapedMarketSource.instrumentId = QStringLiteral("equity.backslash");
+        QVERIFY2(market.saveSeries(escapedMarketSource, &error), qPrintable(error));
+        const auto marketBackslash = market.loadInstrumentCatalog(QStringLiteral("\\"), 10, 0, &error);
+        QVERIFY2(marketBackslash.has_value(), qPrintable(error));
+        QCOMPARE(marketBackslash->entries.size(), 1);
+        QCOMPARE(marketBackslash->entries.first().providerId, QStringLiteral("slash\\provider"));
+
         SqliteCanonicalDatasetStore economic(QStringLiteral(":memory:"));
         QVERIFY2(economic.open(&error), qPrintable(error));
         const auto economicSource = economicFixture();
@@ -154,6 +163,15 @@ private slots:
         const auto economicUnderscore = economic.loadDatasetCatalog(QStringLiteral("__"), 10, 0, &error);
         QVERIFY2(economicUnderscore.has_value(), qPrintable(error));
         QVERIFY(economicUnderscore->entries.isEmpty());
+
+        auto escapedEconomicSource = economicFixture();
+        escapedEconomicSource.providerId = QStringLiteral("slash\\provider");
+        escapedEconomicSource.datasetId = QStringLiteral("dataset.backslash");
+        QVERIFY2(economic.upsertDataset(escapedEconomicSource, nullptr, &error), qPrintable(error));
+        const auto economicBackslash = economic.loadDatasetCatalog(QStringLiteral("\\"), 10, 0, &error);
+        QVERIFY2(economicBackslash.has_value(), qPrintable(error));
+        QCOMPARE(economicBackslash->entries.size(), 1);
+        QCOMPARE(economicBackslash->entries.first().providerId, QStringLiteral("slash\\provider"));
     }
 
     void rejectsWrongDomainAndMissingDataset() {
