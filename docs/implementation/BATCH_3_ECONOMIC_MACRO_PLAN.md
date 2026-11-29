@@ -4,7 +4,7 @@
 - Tracking issue: [#25](https://github.com/kaajis-kuy/open-quant-terminal/issues/25)
 - Base: Batch 2 accepted head `aae56839e7466eeb74e517888a48b59bbca026cb`
 - Branch: `feature/batch-3-economic-macro-research`
-- Status: Batch 3A–3D ACCEPTED; Batch 3E implementation and expanded regression coverage complete; final exact-head CI and maintainer acceptance pending.
+- Status: Batch 3A–3D ACCEPTED; Batch 3E implementation, expanded regression coverage, exact-head CI and source-scope audit COMPLETE. Technical acceptance criteria are satisfied. PR #25 remains Draft/Open/Unmerged; no merge is authorized.
 
 ## 1. Source audit
 
@@ -126,8 +126,8 @@ Complete Batch 3's macro-calendar vertical slice: expose persisted canonical mac
 - [x] Regression suite confirms 3A–3D provider normalization, vintage/revision storage, BLS limits/attribution, economic migration and macro-event migration behavior remain intact.
 - [x] Unit, SQLite integration, composition-root integration and UI regression tests pass; no production database or live external API is used.
 - [x] Architecture documentation and all five OQT Notion pages are updated.
-- [ ] Exact-head GitHub Push and PR workflows both pass Configure, Build and Run tests; final changed-file audit remains within Batch 3 scope.
-- [ ] PR #25 remains Draft/open/unmerged unless explicit merge approval is later given.
+- [x] Exact-head GitHub Push and PR workflows both pass Configure, Build and Run tests; final changed-file audit remains within Batch 3 scope.
+- [x] PR #25 remains Draft/open/unmerged; no merge was performed.
 
 ### Required test matrix
 - **Unit:** query specification validation; effective-revision reducer; as-of cutoff; deterministic tie-break; filter semantics; missing values; timezone presentation; stable ordering.
@@ -137,4 +137,15 @@ Complete Batch 3's macro-calendar vertical slice: expose persisted canonical mac
 - **Full regression:** run the complete CTest suite on CI, including all previously accepted 3A–3D tests.
 
 ### Implementation boundary
-Batch 3E starts only after this source audit and scope are recorded. Implementation must remain a cohesive application/read-model/UI slice on the existing feature branch. Do not begin Batch 4 until Batch 3E acceptance and the Batch 3 global exit criteria are met.
+Batch 3E implementation is complete on the existing feature branch. The final exact-head verification and scope audit are recorded below. Batch 4 remains gated until the maintainer records Batch 3 acceptance.
+
+
+### Final verification record — Batch 3E
+
+- Final exact head: `4c2bd9541ec5fdf2009aa83ce5eb012a30643595`.
+- Push workflow [#46284371968](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46284371968): SUCCESS — Configure, Build, Run tests; 33/33 passed.
+- Pull Request workflow [#46284377169](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46284377169): SUCCESS — Configure, Build, Run tests; 33/33 passed.
+- PR #25 changed files: 42 cumulative; Batch 3E delta: 17 files, all within the approved application/calendar, existing event persistence/composition, UI, tests and documentation scope.
+- Five OQT Notion pages updated: Progress & Session Log, Development Tracker, Testing/Bugs/Verification, Source Code Audit, Architecture & Technical Specs.
+- No new provider, database, schema migration, worker, microservice, Python dependency, production database test or live API call.
+- PR #25 remains Draft/Open/Unmerged. Batch 4 has not started.
