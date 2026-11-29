@@ -28,6 +28,8 @@ add_executable(open-quant-terminal
     src/application/InstrumentRepository.h
     src/application/ProviderCatalog.h
     src/application/MarketDataProviderPort.h
+    src/application/EconomicProviderCatalog.h
+    src/application/EconomicDataProviderPort.h
     src/application/RefreshTaskController.h
     src/core/data/CatalogData.h
     src/app/MainWindow.cpp
@@ -763,6 +765,23 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_provider_catalog_and_port PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_provider_catalog_and_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_provider_catalog_and_port COMMAND tst_provider_catalog_and_port)
+
+    add_executable(tst_economic_provider_port
+        tests/tst_economic_provider_port.cpp
+        src/application/EconomicProviderCatalog.h
+        src/application/EconomicDataProviderPort.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_economic_provider_port PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_economic_provider_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_economic_provider_port COMMAND tst_economic_provider_port)
 
     add_executable(tst_market_data_refresh_service
         tests/tst_market_data_refresh_service.cpp
