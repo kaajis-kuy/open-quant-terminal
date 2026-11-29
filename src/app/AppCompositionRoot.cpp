@@ -17,9 +17,7 @@ QString normalizedPath(const QString& path) {
 
 bool ensureParentDirectory(const QString& databasePath, QString* errorMessage) {
     const QFileInfo info(databasePath);
-    if (QDir().mkpath(info.absolutePath())) {
-        return true;
-    }
+    if (QDir().mkpath(info.absolutePath())) return true;
     if (errorMessage) {
         *errorMessage = QStringLiteral("Cannot create database directory: %1")
                             .arg(info.absolutePath());
@@ -53,9 +51,8 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
     reset();
 
     QString dataDirectory = config.appDataDirectory.trimmed();
-    if (dataDirectory.isEmpty()) {
+    if (dataDirectory.isEmpty())
         dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    }
     if (dataDirectory.isEmpty()) {
         const QString error = QStringLiteral("Application data directory is unavailable");
         m_marketStatus.errorMessage = error;
@@ -80,8 +77,7 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
         : QFileInfo(config.economicDatabasePath).absoluteFilePath();
 
     if (normalizedPath(m_marketDatabasePath) == normalizedPath(m_economicDatabasePath)) {
-        const QString error = QStringLiteral(
-            "Market and economic databases must use different files");
+        const QString error = QStringLiteral("Market and economic databases must use different files");
         m_marketStatus.errorMessage = error;
         m_economicStatus.errorMessage = error;
         if (errorMessage) *errorMessage = error;
@@ -103,14 +99,19 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
                 [store = m_marketStore.get()](const QString& providerId,
                                               const QString& instrumentId,
                                               const QString& interval,
-                                              qsizetype pageSize, qint64 offset,
+                                              const application::ExplorerQuerySpecification& specification,
                                               QString* error)
                     -> std::optional<application::QueryPage<oqt::data::CanonicalMarketSeries>> {
-                    auto page = store->loadSeriesPage(providerId, instrumentId, interval,
-                                                      pageSize, offset, error);
+                    auto page = store->querySeries(providerId, instrumentId, interval,
+                                                   specification, error);
                     if (!page) return std::nullopt;
+                    auto metadata = store->loadSeriesPage(providerId, instrumentId, interval,
+                                                           1, 0, error);
+                    if (!metadata) return std::nullopt;
+                    metadata->series.bars = std::move(page->bars);
                     return application::QueryPage<oqt::data::CanonicalMarketSeries>{
-                        std::move(page->series), page->hasMore, page->offset, page->pageSize};
+                        std::move(metadata->series), page->hasMore,
+                        page->offset, page->pageSize};
                 });
             m_marketInstrumentCatalogQuery = std::make_unique<application::MarketInstrumentCatalogQuery>(
                 [store = m_marketStore.get()](const QString& search, qsizetype pageSize,
@@ -140,14 +141,17 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
             m_economicDataExplorerQuery = std::make_unique<application::EconomicDataExplorerQuery>(
                 [store = m_economicStore.get()](const QString& providerId,
                                                 const QString& datasetId,
-                                                qsizetype pageSize, qint64 offset,
+                                                const application::ExplorerQuerySpecification& specification,
                                                 QString* error)
                     -> std::optional<application::QueryPage<oqt::data::CanonicalDataset>> {
-                    auto page = store->loadDatasetPage(providerId, datasetId,
-                                                        pageSize, offset, error);
+                    auto page = store->queryDataset(providerId, datasetId, specification, error);
                     if (!page) return std::nullopt;
+                    auto metadata = store->loadDatasetPage(providerId, datasetId, 1, 0, error);
+                    if (!metadata) return std::nullopt;
+                    metadata->dataset.observations = std::move(page->observations);
                     return application::QueryPage<oqt::data::CanonicalDataset>{
-                        std::move(page->dataset), page->hasMore, page->offset, page->pageSize};
+                        std::move(metadata->dataset), page->hasMore,
+                        page->offset, page->pageSize};
                 });
             m_economicDatasetCatalogQuery = std::make_unique<application::EconomicDatasetCatalogQuery>(
                 [store = m_economicStore.get()](const QString& search, qsizetype pageSize,
@@ -167,57 +171,33 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
     } else if (errorMessage) {
         errorMessage->clear();
     }
-
-    // The desktop shell remains usable even if one or both optional data modules
-    // are unavailable. Their individual statuses carry the actionable errors.
     return true;
 }
 
-const ModuleStartupStatus& AppCompositionRoot::marketStatus() const {
-    return m_marketStatus;
-}
-
-const ModuleStartupStatus& AppCompositionRoot::economicStatus() const {
-    return m_economicStatus;
-}
-
-QString AppCompositionRoot::marketDatabasePath() const {
-    return m_marketDatabasePath;
-}
-
-QString AppCompositionRoot::economicDatabasePath() const {
-    return m_economicDatabasePath;
-}
+const ModuleStartupStatus& AppCompositionRoot::marketStatus() const { return m_marketStatus; }
+const ModuleStartupStatus& AppCompositionRoot::economicStatus() const { return m_economicStatus; }
+QString AppCompositionRoot::marketDatabasePath() const { return m_marketDatabasePath; }
+QString AppCompositionRoot::economicDatabasePath() const { return m_economicDatabasePath; }
 
 bool AppCompositionRoot::refreshEconomicData(
-    providers::FredObservationRequest request,
-    QString datasetId,
-    QString requestId,
-    QString* errorMessage,
-    int maxPages) {
+    providers::FredObservationRequest request, QString datasetId, QString requestId,
+    QString* errorMessage, int maxPages) {
     if (!m_economicStatus.available || !m_fredRefresh) {
         if (errorMessage) *errorMessage = QStringLiteral("Economic data module is unavailable");
         return false;
     }
-
     const QString apiKey = qEnvironmentVariable("OQT_FRED_API_KEY").trimmed();
     if (apiKey.isEmpty()) {
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("FRED API key is not configured (OQT_FRED_API_KEY)");
-        }
+        if (errorMessage) *errorMessage = QStringLiteral("FRED API key is not configured (OQT_FRED_API_KEY)");
         return false;
     }
-
     request.apiKey = apiKey;
-    const bool started = m_fredRefresh->refresh(std::move(request),
-                                                std::move(datasetId),
-                                                std::move(requestId),
-                                                maxPages);
-    if (!started && errorMessage) {
+    const bool started = m_fredRefresh->refresh(std::move(request), std::move(datasetId),
+                                                std::move(requestId), maxPages);
+    if (!started && errorMessage)
         *errorMessage = QStringLiteral("FRED refresh could not be started; check request validity or busy state");
-    } else if (errorMessage) {
+    else if (errorMessage)
         errorMessage->clear();
-    }
     return started;
 }
 
@@ -240,34 +220,24 @@ bool AppCompositionRoot::startEconomicRefresh(
     return refreshEconomicData(std::move(request), datasetId, requestId, errorMessage);
 }
 
-void AppCompositionRoot::cancelMarketRefresh() {
-    if (m_yahooRefresh) m_yahooRefresh->cancel();
-}
-
-void AppCompositionRoot::cancelEconomicRefresh() {
-    if (m_fredRefresh) m_fredRefresh->cancel();
-}
+void AppCompositionRoot::cancelMarketRefresh() { if (m_yahooRefresh) m_yahooRefresh->cancel(); }
+void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); }
 
 services::YahooMarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
     return m_yahooRefresh.get();
 }
-
 services::FredEconomicRefreshService* AppCompositionRoot::economicRefreshService() {
     return m_fredRefresh.get();
 }
-
 application::MarketExplorerQuery* AppCompositionRoot::marketExplorerQuery() {
     return m_marketExplorerQuery.get();
 }
-
 application::EconomicDataExplorerQuery* AppCompositionRoot::economicDataExplorerQuery() {
     return m_economicDataExplorerQuery.get();
 }
-
 application::MarketInstrumentCatalogQuery* AppCompositionRoot::marketInstrumentCatalogQuery() {
     return m_marketInstrumentCatalogQuery.get();
 }
-
 application::EconomicDatasetCatalogQuery* AppCompositionRoot::economicDatasetCatalogQuery() {
     return m_economicDatasetCatalogQuery.get();
 }
