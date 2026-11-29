@@ -25,6 +25,7 @@ add_executable(open-quant-terminal
     src/application/DataExplorerQueries.h
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
+    src/application/InstrumentRepository.h
     src/application/RefreshTaskController.h
     src/core/data/CatalogData.h
     src/app/MainWindow.cpp
@@ -749,6 +750,7 @@ if(OQT_BUILD_TESTS)
         src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
             src/core/data/CanonicalInstrument.h
+        src/application/InstrumentRepository.h
         src/core/data/CanonicalData.cpp
         src/core/data/CanonicalData.h
         src/core/data/MarketData.cpp
