@@ -94,8 +94,18 @@ Keep the work as cohesive vertical slices; do not implement all R2 features in o
 - [x] Batch 4A accepted with exact-head CI and 34/34 tests.
 - [x] Batch 4B source audit and implementation boundary approved by maintainer.
 - [x] Dedicated 4B branch/PR stacked on Batch 4A; PR #25 remains isolated.
-- [ ] Batch 4B exact-head Push and PR CI must pass Configure, Build and Run tests before acceptance.
+- [x] Batch 4B exact-head Push and PR CI passed Configure, Build and Run tests: 34/34 on both workflows (2026-11-30).
 
 ## 7. Current next action
 
 Batch 4B implementation is in progress on `feature/batch-4b-catalog-discovery`, stacked on accepted Batch 4A. Verify exact-head Push and PR CI, then record acceptance without merging PR #27.
+
+## 8. Batch 4B implementation verification (2026-11-30)
+
+- Active implementation branch: `feature/batch-4b-catalog-discovery`.
+- Verified source/docs HEAD before this verification record: `05bbd55c8e1e2d82309c0052af275e1abf055ba5`.
+- Push workflow #46292878412: SUCCESS — Configure, Build, Run tests; 34/34 passed.
+- PR workflow #46292883104: SUCCESS — Configure, Build, Run tests; 34/34 passed. The PR workflow checked out the merge of the verified head into accepted Batch 4A `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
+- Search UI, catalog metadata and descriptor-based provider details are implemented within the approved 4B boundary. SQL search remains parameterized, escaped literal substring matching, and bounded/deterministic.
+- Status: implementation and CI verification complete; awaiting explicit maintainer acceptance. PR #27 remains Draft/Open/Unmerged. Do not start 4C before acceptance.
+- X230 integrated verification remains deferred until after Batch 6 / release-candidate stage.
