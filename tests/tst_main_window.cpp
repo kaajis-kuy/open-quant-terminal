@@ -414,12 +414,14 @@ private slots:
     void explorerTablesPaginateIndependentlyWithBoundedQueries() {
         QVector<qint64> marketOffsets;
         QVector<qint64> economicOffsets;
+        QVector<qsizetype> marketPageSizes;
+        QVector<qsizetype> economicPageSizes;
         oqt::application::MarketExplorerQuery marketQuery(
-            [&marketOffsets](const QString& provider, const QString& instrument,
+            [&marketOffsets, &marketPageSizes](const QString& provider, const QString& instrument,
                              const QString& interval, qsizetype pageSize, qint64 offset,
                              QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
                 marketOffsets.append(offset);
-                QCOMPARE(pageSize, qsizetype(200));
+                marketPageSizes.append(pageSize);
                 oqt::data::CanonicalMarketSeries series;
                 series.providerId = provider;
                 series.instrumentId = instrument;
@@ -432,11 +434,11 @@ private slots:
                     series, offset == 0, offset, pageSize};
             });
         oqt::application::EconomicDataExplorerQuery economicQuery(
-            [&economicOffsets](const QString& provider, const QString& dataset,
+            [&economicOffsets, &economicPageSizes](const QString& provider, const QString& dataset,
                               qsizetype pageSize, qint64 offset, QString*)
                 -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
                 economicOffsets.append(offset);
-                QCOMPARE(pageSize, qsizetype(200));
+                economicPageSizes.append(pageSize);
                 oqt::data::CanonicalDataset data;
                 data.providerId = provider;
                 data.datasetId = dataset;
@@ -470,6 +472,8 @@ private slots:
         economicLoad->click();
         QCOMPARE(marketOffsets, QVector<qint64>{0});
         QCOMPARE(economicOffsets, QVector<qint64>{0});
+        QCOMPARE(marketPageSizes, QVector<qsizetype>{200});
+        QCOMPARE(economicPageSizes, QVector<qsizetype>{200});
         QCOMPARE(marketTable->rowCount(), 1);
         QCOMPARE(economicTable->rowCount(), 1);
         QCOMPARE(marketLabel->text(), QStringLiteral("Rows 1–1"));
