@@ -1,0 +1,76 @@
+# Open Quant Terminal — Six-Batch Execution Plan
+
+- Date: 2026-11-29
+- Product target: Full Feature Edition first; Lite Edition only after the full-feature baseline is stable and measured.
+- Planning basis: accepted OQT architecture P-ARCH-01 through P-ARCH-07 and the full-feature roadmap in `docs/ROADMAP.md`.
+- Delivery policy: complete cohesive vertical slices, keep PRs Draft until review-ready, verify exact PR heads with Linux/GitHub CI, and never merge without explicit maintainer approval.
+
+## Six-batch sequence
+
+| Batch | Scope | Exit gate |
+|---|---|---|
+| 1 | Explorer & Data Interaction | Typed query specs, application read boundary, filters/sorts, bounded-memory CSV export, independent column visibility and range selection. Implementation and exact-head Linux/GitHub CI accepted on 2026-11-29. X230 GUI/runtime/database/performance validation deferred to release-candidate verification. |
+| 2 | Market Data Infrastructure | Canonical instrument identity and provider-symbol mapping; provider capability catalog and provider-neutral market-data port; bounded resilient request execution; incremental historical refresh; safe SQLite schema migration and integrated mock-provider tests. |
+| 3 | Economic Data & Macro Research | Multi-provider economic dataset discovery/ingestion; canonical units, frequency, geography, vintage/revisions and provenance; macro calendar/event model; cross-provider quality and normalization. |
+| 4 | Advanced Charting & Technical Analysis | Reusable chart/time-range/indicator contracts; technical indicators and overlays; multi-series comparison; deterministic calculations and chart interaction tests. |
+| 5 | Portfolio, Watchlist & Risk Analytics | Local watchlists and alerts; portfolio ledger/import; positions/lots/transactions; valuation, allocation, returns, drawdown, correlation and risk analytics with reconciliation tests. |
+| 6 | Quantitative Research & Backtesting | Strategy specification; point-in-time data snapshots; event/time-series alignment; deterministic backtesting; fees, spread, slippage, fills and position sizing; risk/performance metrics; walk-forward and Monte Carlo research. |
+
+## Cross-cutting roadmap alignment
+
+- R0 governance (license, provider/data terms, provider registry metadata, build documentation and CI governance) remains a prerequisite for public distribution and adding new external providers. Batch 2 does not add another live provider until its licensing/terms are reviewed.
+- Existing R1 Explorer workflows are the foundation and are covered by Batch 1.
+- R2 market workspace/watchlist/dashboard work is sequenced into Batch 5 where it depends on portfolio/watchlist/risk workflows; simple market data views remain available from Batch 1.
+- R3 macro/economic work maps to Batch 3.
+- R4 equity research/screening remains a follow-on parity slice after the six core batches unless it is explicitly included in a later approved expansion.
+- R5 portfolio analytics maps to Batch 5.
+- R6 derivatives/fixed income and R8 news/alternative intelligence are follow-on parity domains, not silently folded into the six core batches.
+- R7 backtesting maps to Batch 6.
+- R9 Python/AI/MCP remains optional and isolated; it is not a prerequisite for core workflows.
+- R10 workspace/connectors/packaging is a cross-cutting hardening track.
+- R11 live execution remains a separately gated high-risk milestone and is not part of the six-batch core.
+- R12 Lite Edition follows only after full-feature stability and measured profiling.
+
+## Batch 2 detailed scope
+
+### 2A — Instrument Master and identifiers
+- Stable canonical instrument identity independent of ticker/provider symbol.
+- Typed metadata and provider-specific identifiers/mappings with exchange/market context where available.
+- Application-facing query/repository contract.
+- Transactional SQLite migration from schema v1; preserve existing series and OHLCV rows.
+
+### 2B — Provider capability catalog and application port
+- Provider descriptors for supported operations, asset classes, intervals, auth requirement and availability.
+- Separate provider discovery/capability metadata from response-normalization adapters.
+- Provider-neutral market-data application boundary; Yahoo remains the first production adapter.
+- Fake provider contract tests prove a second adapter can be registered without changing application orchestration.
+
+### 2C — Resilient request execution
+- Bounded retries only for explicitly transient network failures and HTTP 429/5xx.
+- Respect valid Retry-After; no retries for invalid requests or permanent 4xx.
+- Preserve request IDs, cancellation, timeout, structured error classification and secret-safe diagnostics.
+- No unbounded concurrency, retries or GUI-thread blocking.
+
+### 2D — Incremental historical refresh
+- Plan refresh windows from persisted coverage/latest timestamp with configurable overlap for provider corrections.
+- UTC boundaries and explicit interval/range validation.
+- Idempotent persistence through existing upsert semantics.
+- Structured refresh outcome with only measurable counts, warnings, provenance and quality.
+
+### Batch 2 exclusions
+- No additional live provider before terms/licensing review.
+- No streaming WebSocket/tick/order-book feeds.
+- No technical indicators or advanced charting (Batch 4).
+- No watchlist/dashboard/portfolio UX (Batch 5).
+- No broker connectivity, order placement, wallet mutation, new server database, microservices or Python worker.
+
+## Global definition of done
+
+- Source audit and scope/acceptance criteria recorded before implementation.
+- Cohesive, reviewable PRs with explicit dependency bases.
+- Deterministic unit, storage, provider-contract and integrated mock tests; no live credentials in ordinary CI.
+- Exact-head Linux/GitHub Push and Pull Request workflows pass.
+- Notion Progress Log, Development Tracker, Architecture/Decision Log and Testing pages updated with evidence.
+- Known limitations stated explicitly; no claim of feature parity without demonstrated workflows.
+- PRs remain unmerged until explicit maintainer approval.
+- One integrated X230 build/CTest/GUI/database/performance verification cycle after Batch 6 or at release-candidate stage.
