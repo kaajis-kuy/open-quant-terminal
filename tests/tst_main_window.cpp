@@ -91,6 +91,8 @@ private slots:
         QCOMPARE(tabs->tabText(2), QString("Macro Calendar"));
         QVERIFY(window.findChild<QTableWidget*>("macroCalendarTable") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("macroCalendarApplyButton") != nullptr);
+        QVERIFY(window.findChild<QLabel*>("macroCalendarSummary")->text().contains(
+            QStringLiteral("unavailable")));
         QCOMPARE(window.findChild<QTableWidget*>("macroCalendarTable")->editTriggers(), QAbstractItemView::NoEditTriggers);
         QVERIFY(window.findChild<QTableWidget*>("marketDataTable") != nullptr);
         QVERIFY(window.findChild<QTableWidget*>("economicDataTable") != nullptr);
@@ -805,6 +807,8 @@ private slots:
                 page.pageSize = request.pageSize;
                 page.offset = request.offset;
                 page.hasMore = request.offset == 0;
+                if (request.eventType == QStringLiteral("empty"))
+                    return page;
                 oqt::data::MacroEventRevision event;
                 event.providerId = QStringLiteral("fixture");
                 event.eventId = QStringLiteral("event-%1").arg(request.offset);
@@ -882,6 +886,12 @@ private slots:
         QVERIFY(summary->text().contains(QStringLiteral("fixture database failure")));
         QCOMPARE(window.findChild<QLabel*>("macroCalendarPageLabel")->text(),
                  QStringLiteral("Unavailable"));
+
+        failQuery = false;
+        eventType->setText(QStringLiteral("empty"));
+        apply->click();
+        QCOMPARE(table->rowCount(), 0);
+        QVERIFY(summary->text().contains(QStringLiteral("No macro events match")));
     }
 
     void window_starts_in_ready_state() {

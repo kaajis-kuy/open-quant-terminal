@@ -26,6 +26,15 @@ private slots:
         spec.pageSize = 100;
         spec.offset = -1;
         QVERIFY(!query.execute(spec, &error));
+        spec.offset = 0;
+        spec.providerId = QString(129, QLatin1Char('x'));
+        QVERIFY(!query.execute(spec, &error));
+        spec.providerId.clear();
+        spec.status = static_cast<oqt::data::MacroEventStatus>(99);
+        QVERIFY(!query.execute(spec, &error));
+        spec.status.reset();
+        spec.asOfUtc = QDateTime(QDate(2026, 12, 1), QTime(0, 0));
+        QVERIFY(!query.execute(spec, &error));
         QVERIFY(!called);
     }
 
