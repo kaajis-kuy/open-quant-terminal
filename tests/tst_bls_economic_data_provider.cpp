@@ -62,5 +62,5 @@ void BlsEconomicDataProviderTest::discoveryIsExplicitlyUnsupported() {
     QVERIFY(provider.lastError().contains(QStringLiteral("discovery is unavailable")));
 }
 
-QTEST_APPLESS_MAIN(BlsEconomicDataProviderTest)
+QTEST_GUILESS_MAIN(BlsEconomicDataProviderTest)
 #include "tst_bls_economic_data_provider.moc"

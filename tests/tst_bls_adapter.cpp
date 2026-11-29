@@ -39,6 +39,11 @@ void BlsAdapterTest::normalizesMonthlySeries() {
     QVERIFY(!result.dataset->observations.at(1).value.has_value());
     QCOMPARE(result.dataset->observations.at(0).seasonalAdjustment,
              QStringLiteral("seasonally_adjusted"));
+    QCOMPARE(result.dataset->observations.at(0).unit, QStringLiteral("percent"));
+    QCOMPARE(result.dataset->observations.at(0).frequency, QStringLiteral("monthly"));
+    QCOMPARE(result.dataset->observations.at(0).geography, QStringLiteral("US"));
+    QCOMPARE(result.dataset->observations.at(0).measureType,
+             QStringLiteral("unemployment_rate"));
     QVERIFY(result.dataset->quality.isPartial);
     QVERIFY(result.dataset->provenance.providerVintage.isEmpty());
 }

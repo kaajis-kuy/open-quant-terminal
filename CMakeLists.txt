@@ -552,10 +552,6 @@ if(OQT_BUILD_TESTS)
         src/core/providers/FredPipeline.h
         src/core/providers/FredEconomicDataProvider.cpp
         src/core/providers/FredEconomicDataProvider.h
-        src/core/providers/BlsAdapter.cpp
-        src/core/providers/BlsAdapter.h
-        src/core/providers/BlsEconomicDataProvider.cpp
-        src/core/providers/BlsEconomicDataProvider.h
         src/core/services/ProviderNormalizationService.cpp
         src/core/services/ProviderNormalizationService.h
         src/core/providers/FredClient.cpp
