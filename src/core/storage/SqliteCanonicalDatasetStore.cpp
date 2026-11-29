@@ -216,65 +216,51 @@ bool SqliteCanonicalDatasetStore::backupTo(
 bool SqliteCanonicalDatasetStore::initializeSchema(QString* errorMessage) {
     QSqlQuery version(m_database);
     if (!version.exec(QStringLiteral("PRAGMA user_version")) || !version.next()) {
-        setError(errorMessage, sqlError(version));
-        return false;
+        setError(errorMessage, sqlError(version)); return false;
     }
     const int schemaVersion = version.value(0).toInt();
     version.finish();
-    if (schemaVersion > 1) {
-        setError(errorMessage, QStringLiteral("economic database schema is newer than supported"));
-        return false;
+    if (schemaVersion > 2) {
+        setError(errorMessage, QStringLiteral("economic database schema is newer than supported")); return false;
     }
-    if (schemaVersion == 1) return true;
-
+    if (schemaVersion == 2) return true;
     if (!m_database.transaction()) {
-        setError(errorMessage, m_database.lastError().text());
-        return false;
+        setError(errorMessage, m_database.lastError().text()); return false;
     }
-
-    const QStringList statements = {
-        QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS economic_datasets ("
-            "provider_id TEXT NOT NULL, dataset_id TEXT NOT NULL, schema_version TEXT NOT NULL,"
-            "source_url TEXT NOT NULL, attribution_id TEXT NOT NULL, retrieved_at TEXT NOT NULL,"
-            "quality_status INTEGER NOT NULL, is_partial INTEGER NOT NULL, is_truncated INTEGER NOT NULL,"
-            "missing_value_counts TEXT NOT NULL, warnings TEXT NOT NULL, next_page_cursor TEXT NOT NULL,"
-            "PRIMARY KEY(provider_id,dataset_id))"),
-        QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS economic_observations ("
-            "provider_id TEXT NOT NULL, dataset_id TEXT NOT NULL, series_id TEXT NOT NULL,"
-            "period TEXT NOT NULL, value REAL NULL, unit TEXT NOT NULL, frequency TEXT NOT NULL,"
-            "geography TEXT NOT NULL, seasonal_adjustment TEXT NOT NULL, measure_type TEXT NOT NULL,"
-            "currency TEXT NOT NULL, base_currency TEXT NOT NULL, quote_currency TEXT NOT NULL,"
-            "scale_multiplier REAL NOT NULL, denominator TEXT NOT NULL,"
-            "PRIMARY KEY(provider_id,dataset_id,series_id,period,unit,frequency,geography,"
-            "seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator),"
-            "FOREIGN KEY(provider_id,dataset_id) REFERENCES economic_datasets(provider_id,dataset_id)"
-            " ON DELETE CASCADE)"),
-        QStringLiteral(
-            "CREATE TABLE IF NOT EXISTS provider_raw_results ("
-            "provider_id TEXT NOT NULL, request_id TEXT NOT NULL, operation_id TEXT NOT NULL,"
-            "schema_version TEXT NOT NULL, fetched_at TEXT NOT NULL, payload_json TEXT NOT NULL,"
-            "payload_reference TEXT NOT NULL, redacted_arguments TEXT NOT NULL, error_message TEXT NOT NULL,"
-            "PRIMARY KEY(provider_id,request_id))")
-    };
     QSqlQuery query(m_database);
-    for (const QString& statement : statements) {
+    const QStringList common = {
+        QStringLiteral("CREATE TABLE IF NOT EXISTS economic_datasets (provider_id TEXT NOT NULL,dataset_id TEXT NOT NULL,schema_version TEXT NOT NULL,source_url TEXT NOT NULL,attribution_id TEXT NOT NULL,provider_release TEXT NOT NULL DEFAULT '',provider_vintage TEXT NOT NULL DEFAULT '',retrieved_at TEXT NOT NULL,quality_status INTEGER NOT NULL,is_partial INTEGER NOT NULL,is_truncated INTEGER NOT NULL,missing_value_counts TEXT NOT NULL,warnings TEXT NOT NULL,next_page_cursor TEXT NOT NULL,PRIMARY KEY(provider_id,dataset_id))"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS provider_raw_results (provider_id TEXT NOT NULL,request_id TEXT NOT NULL,operation_id TEXT NOT NULL,schema_version TEXT NOT NULL,fetched_at TEXT NOT NULL,payload_json TEXT NOT NULL,payload_reference TEXT NOT NULL,redacted_arguments TEXT NOT NULL,error_message TEXT NOT NULL,PRIMARY KEY(provider_id,request_id))")
+    };
+    for (const auto& statement : common) {
         if (!query.exec(statement)) {
-            setError(errorMessage, sqlError(query));
-            m_database.rollback();
-            return false;
+            setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
         }
     }
-    if (!query.exec(QStringLiteral("PRAGMA user_version = 1"))) {
-        setError(errorMessage, sqlError(query));
-        m_database.rollback();
-        return false;
+    const QString createObservations = QStringLiteral(
+        "CREATE TABLE economic_observations (provider_id TEXT NOT NULL,dataset_id TEXT NOT NULL,series_id TEXT NOT NULL,period TEXT NOT NULL,realtime_start TEXT NOT NULL DEFAULT '',realtime_end TEXT NOT NULL DEFAULT '',value REAL NULL,unit TEXT NOT NULL,frequency TEXT NOT NULL,geography TEXT NOT NULL,seasonal_adjustment TEXT NOT NULL,measure_type TEXT NOT NULL,currency TEXT NOT NULL,base_currency TEXT NOT NULL,quote_currency TEXT NOT NULL,scale_multiplier REAL NOT NULL,denominator TEXT NOT NULL,PRIMARY KEY(provider_id,dataset_id,series_id,period,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator,realtime_start,realtime_end),FOREIGN KEY(provider_id,dataset_id) REFERENCES economic_datasets(provider_id,dataset_id) ON DELETE CASCADE)");
+    if (schemaVersion == 1) {
+        const QStringList migration = {
+            QStringLiteral("ALTER TABLE economic_datasets ADD COLUMN provider_release TEXT NOT NULL DEFAULT ''"),
+            QStringLiteral("ALTER TABLE economic_datasets ADD COLUMN provider_vintage TEXT NOT NULL DEFAULT ''"),
+            QStringLiteral("ALTER TABLE economic_observations RENAME TO economic_observations_v1"),
+            createObservations,
+            QStringLiteral("INSERT INTO economic_observations(provider_id,dataset_id,series_id,period,realtime_start,realtime_end,value,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,scale_multiplier,denominator) SELECT provider_id,dataset_id,series_id,period,'','',value,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,scale_multiplier,denominator FROM economic_observations_v1"),
+            QStringLiteral("DROP TABLE economic_observations_v1")
+        };
+        for (const auto& statement : migration) {
+            if (!query.exec(statement)) {
+                setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
+            }
+        }
+    } else if (!query.exec(createObservations)) {
+        setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
+    }
+    if (!query.exec(QStringLiteral("PRAGMA user_version = 2"))) {
+        setError(errorMessage, sqlError(query)); m_database.rollback(); return false;
     }
     if (!m_database.commit()) {
-        setError(errorMessage, m_database.lastError().text());
-        m_database.rollback();
-        return false;
+        setError(errorMessage, m_database.lastError().text()); m_database.rollback(); return false;
     }
     return true;
 }
@@ -425,6 +411,43 @@ bool SqliteCanonicalDatasetStore::upsertDataset(
 std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadDataset(
     const QString& providerId, const QString& datasetId, QString* errorMessage) const {
     return loadDatasetImpl(providerId, datasetId, 0, 0, errorMessage, nullptr);
+}
+
+std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadDatasetAsOf(
+    const QString& providerId, const QString& datasetId, const QDate& asOf,
+    QString* errorMessage) const {
+    if (!asOf.isValid()) {
+        setError(errorMessage, QStringLiteral("asOf must be a valid date"));
+        return std::nullopt;
+    }
+    auto dataset = loadDatasetImpl(providerId, datasetId, 0, 0, errorMessage, nullptr);
+    if (!dataset) return std::nullopt;
+    auto identity = [](const oqt::data::CanonicalObservation& item) {
+        return QStringList{item.seriesId, item.period.toString(Qt::ISODate), item.unit,
+            item.frequency, item.geography, item.seasonalAdjustment, item.measureType,
+            item.currency, item.baseCurrency, item.quoteCurrency, item.denominator}.join(QChar(0x1f));
+    };
+    QVector<oqt::data::CanonicalObservation> selected;
+    QHash<QString, qsizetype> positions;
+    for (const auto& item : dataset->observations) {
+        const bool known = item.realtimeStart.isValid() && item.realtimeEnd.isValid();
+        if (known && (asOf < item.realtimeStart || asOf > item.realtimeEnd)) continue;
+        const QString key = identity(item);
+        const auto found = positions.constFind(key);
+        if (found == positions.cend()) {
+            positions.insert(key, selected.size());
+            selected.append(item);
+            continue;
+        }
+        auto& current = selected[found.value()];
+        const bool currentKnown = current.realtimeStart.isValid();
+        if ((known && !currentKnown)
+            || (known && currentKnown && item.realtimeStart > current.realtimeStart)
+            || (known && currentKnown && item.realtimeStart == current.realtimeStart
+                && item.realtimeEnd > current.realtimeEnd)) current = item;
+    }
+    dataset->observations = std::move(selected);
+    return dataset;
 }
 
 std::optional<CanonicalDatasetPage> SqliteCanonicalDatasetStore::loadDatasetPage(
