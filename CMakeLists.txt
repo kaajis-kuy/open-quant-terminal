@@ -23,6 +23,7 @@ add_executable(open-quant-terminal
     src/app/AppCompositionRoot.cpp
     src/app/AppCompositionRoot.h
     src/application/DataExplorerQueries.h
+    src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
     src/application/RefreshTaskController.h
     src/core/data/CatalogData.h
@@ -110,6 +111,30 @@ if(OQT_BUILD_TESTS)
     )
 
     add_test(NAME tst_main_window COMMAND tst_main_window)
+
+    add_executable(tst_explorer_csv_exporter
+        tests/tst_explorer_csv_exporter.cpp
+        src/application/ExplorerCsvExporter.h
+        src/application/DataExplorerQueries.h
+        src/application/ExplorerQuerySpecification.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+
+    target_link_libraries(tst_explorer_csv_exporter
+        PRIVATE
+            Qt6::Test
+            Qt6::Core
+    )
+
+    target_include_directories(tst_explorer_csv_exporter
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+
+    add_test(NAME tst_explorer_csv_exporter COMMAND tst_explorer_csv_exporter)
 
     add_executable(tst_canonical_data
         tests/tst_canonical_data.cpp

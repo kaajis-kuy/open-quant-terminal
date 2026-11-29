@@ -2,10 +2,13 @@
 #include "app/ExplorerFilterPanel.h"
 
 #include "application/DataExplorerQueries.h"
+#include "application/ExplorerCsvExporter.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
 
 #include <QHeaderView>
+#include <QFileDialog>
+#include <QSaveFile>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QMap>
@@ -392,6 +395,12 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     marketTableNavigation->addWidget(m_marketTablePrevious);
     marketTableNavigation->addWidget(m_marketTablePageLabel);
     marketTableNavigation->addWidget(m_marketTableNext);
+    auto* marketExportButton = new QPushButton(QStringLiteral("Export CSV"), marketPage);
+    marketExportButton->setObjectName("marketExportCsvButton");
+    marketExportButton->setEnabled(false);
+    marketTableNavigation->addWidget(marketExportButton);
+    QObject::connect(marketExportButton, &QPushButton::clicked,
+                     this, [this] { exportMarketCsv(); });
     marketTableNavigation->addStretch(1);
     marketLayout->addLayout(marketTableNavigation);
     marketLayout->addWidget(m_marketTable);
@@ -402,17 +411,23 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
         loadMarketTablePage(m_marketTableOffset + kExplorerPageSize);
     });
     QObject::connect(m_marketProvider, &QLineEdit::textEdited, this, [this] {
+        m_marketHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(false);
         m_marketTableOffset = 0;
         m_marketTablePrevious->setEnabled(false);
         m_marketTableNext->setEnabled(false);
     });
     QObject::connect(m_marketInstrument, &QLineEdit::textEdited, this, [this] {
+        m_marketHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(false);
         m_marketTableOffset = 0;
         m_marketTablePrevious->setEnabled(false);
         m_marketTableNext->setEnabled(false);
         m_marketProviderSymbol.clear();
     });
     QObject::connect(m_marketInterval, &QLineEdit::textEdited, this, [this] {
+        m_marketHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(false);
         m_marketTableOffset = 0;
         m_marketTablePrevious->setEnabled(false);
         m_marketTableNext->setEnabled(false);
@@ -517,6 +532,12 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     economicTableNavigation->addWidget(m_economicTablePrevious);
     economicTableNavigation->addWidget(m_economicTablePageLabel);
     economicTableNavigation->addWidget(m_economicTableNext);
+    auto* economicExportButton = new QPushButton(QStringLiteral("Export CSV"), economicPage);
+    economicExportButton->setObjectName("economicExportCsvButton");
+    economicExportButton->setEnabled(false);
+    economicTableNavigation->addWidget(economicExportButton);
+    QObject::connect(economicExportButton, &QPushButton::clicked,
+                     this, [this] { exportEconomicCsv(); });
     economicTableNavigation->addStretch(1);
     economicLayout->addLayout(economicTableNavigation);
     economicLayout->addWidget(m_economicTable);
@@ -527,11 +548,15 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
         loadEconomicTablePage(m_economicTableOffset + kExplorerPageSize);
     });
     QObject::connect(m_economicProvider, &QLineEdit::textEdited, this, [this] {
+        m_economicHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(false);
         m_economicTableOffset = 0;
         m_economicTablePrevious->setEnabled(false);
         m_economicTableNext->setEnabled(false);
     });
     QObject::connect(m_economicDataset, &QLineEdit::textEdited, this, [this] {
+        m_economicHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(false);
         m_economicTableOffset = 0;
         m_economicTablePrevious->setEnabled(false);
         m_economicTableNext->setEnabled(false);
@@ -774,6 +799,8 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
         m_marketInterval->text(), specification, &error);
     m_marketTable->setRowCount(0);
     if (!result) {
+        m_marketHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(false);
         m_marketChart->clearData();
         m_marketSummary->setText(error);
         m_marketTableOffset = 0;
@@ -786,6 +813,13 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
 
     m_marketTableOffset = offset;
     m_marketTableHasMore = result->hasMore;
+    if (offset == 0) {
+        m_marketActiveProvider = m_marketProvider->text().trimmed();
+        m_marketActiveInstrument = m_marketInstrument->text().trimmed();
+        m_marketActiveInterval = m_marketInterval->text().trimmed();
+        m_marketHasLoadedQuery = true;
+    }
+    if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(m_marketHasLoadedQuery);
     const auto& series = result->series;
     m_marketChart->setMarketBars(series.bars);
     m_marketTable->setRowCount(static_cast<int>(series.bars.size()));
@@ -831,6 +865,8 @@ void MainWindow::loadEconomicTablePage(qint64 offset) {
         specification, &error);
     m_economicTable->setRowCount(0);
     if (!result) {
+        m_economicHasLoadedQuery = false;
+        if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(false);
         m_economicChart->clearData();
         m_economicSummary->setText(error);
         m_economicTableOffset = 0;
@@ -843,6 +879,12 @@ void MainWindow::loadEconomicTablePage(qint64 offset) {
 
     m_economicTableOffset = offset;
     m_economicTableHasMore = result->hasMore;
+    if (offset == 0) {
+        m_economicActiveProvider = m_economicProvider->text().trimmed();
+        m_economicActiveDataset = m_economicDataset->text().trimmed();
+        m_economicHasLoadedQuery = true;
+    }
+    if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(m_economicHasLoadedQuery);
     const auto& dataset = result->dataset;
     m_economicChart->setEconomicObservations(dataset.observations);
     m_economicTable->setRowCount(static_cast<int>(dataset.observations.size()));
@@ -872,4 +914,71 @@ void MainWindow::loadEconomicTablePage(qint64 offset) {
             .arg(dataset.observations.size())
             .arg(qualityText(dataset.quality.status), retrieved, dataset.provenance.sourceUrl));
     statusBar()->showMessage(QStringLiteral("Economic dataset page loaded"));
+}
+
+
+void MainWindow::exportMarketCsv() {
+    if (!m_marketQuery || !m_marketHasLoadedQuery) return;
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export Market data"),
+        QStringLiteral("market-export.csv"), QStringLiteral("CSV files (*.csv)"));
+    if (path.isEmpty()) return;
+
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly)) {
+        statusBar()->showMessage(QStringLiteral("Market CSV export failed: %1").arg(output.errorString()));
+        return;
+    }
+    QString error;
+    const bool written = oqt::application::ExplorerCsvExporter::writeMarket(
+        &output, m_marketActiveSpecification, m_marketActiveProvider,
+        m_marketActiveInstrument, m_marketActiveInterval,
+        [this](const oqt::application::ExplorerQuerySpecification& specification,
+               QString* loaderError) {
+            return m_marketQuery->execute(m_marketActiveProvider, m_marketActiveInstrument,
+                                          m_marketActiveInterval, specification, loaderError);
+        }, &error);
+    if (!written) {
+        output.cancelWriting();
+        statusBar()->showMessage(QStringLiteral("Market CSV export failed: %1").arg(error));
+        return;
+    }
+    if (!output.commit()) {
+        statusBar()->showMessage(QStringLiteral("Market CSV export failed: %1").arg(output.errorString()));
+        return;
+    }
+    statusBar()->showMessage(QStringLiteral("Market CSV exported successfully"));
+}
+
+void MainWindow::exportEconomicCsv() {
+    if (!m_economicQuery || !m_economicHasLoadedQuery) return;
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export Economic data"),
+        QStringLiteral("economic-export.csv"), QStringLiteral("CSV files (*.csv)"));
+    if (path.isEmpty()) return;
+
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly)) {
+        statusBar()->showMessage(QStringLiteral("Economic CSV export failed: %1").arg(output.errorString()));
+        return;
+    }
+    QString error;
+    const bool written = oqt::application::ExplorerCsvExporter::writeEconomic(
+        &output, m_economicActiveSpecification, m_economicActiveProvider,
+        m_economicActiveDataset,
+        [this](const oqt::application::ExplorerQuerySpecification& specification,
+               QString* loaderError) {
+            return m_economicQuery->execute(m_economicActiveProvider, m_economicActiveDataset,
+                                            specification, loaderError);
+        }, &error);
+    if (!written) {
+        output.cancelWriting();
+        statusBar()->showMessage(QStringLiteral("Economic CSV export failed: %1").arg(error));
+        return;
+    }
+    if (!output.commit()) {
+        statusBar()->showMessage(QStringLiteral("Economic CSV export failed: %1").arg(output.errorString()));
+        return;
+    }
+    statusBar()->showMessage(QStringLiteral("Economic CSV exported successfully"));
 }

@@ -90,6 +90,12 @@ private slots:
         QVERIFY(window.findChild<QWidget*>("economicExplorerFilterPanel") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("marketApplyQueryButton") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("economicApplyQueryButton") != nullptr);
+        auto* marketExport = window.findChild<QPushButton*>("marketExportCsvButton");
+        auto* economicExport = window.findChild<QPushButton*>("economicExportCsvButton");
+        QVERIFY(marketExport != nullptr);
+        QVERIFY(economicExport != nullptr);
+        QVERIFY(!marketExport->isEnabled());
+        QVERIFY(!economicExport->isEnabled());
     }
 
     void catalogSelectorsPopulateAndFillExplorerInputs() {
