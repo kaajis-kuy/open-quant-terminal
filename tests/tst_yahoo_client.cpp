@@ -215,6 +215,47 @@ private slots:
         QCOMPARE(diagnostics.outcome, QStringLiteral("success"));
     }
 
+    void honorsRetryAfterHttpDate() {
+        MockYahooServer server;
+        QVERIFY(server.listen());
+        const QByteArray retryDate = QDateTime::currentDateTimeUtc().addSecs(2)
+                                         .toString(Qt::RFC2822Date).toLatin1();
+        server.enqueue({429, R"({"error":"rate limited"})", 0, retryDate});
+        server.enqueue({200, R"({"chart":{"result":[],"error":null}})"});
+        YahooClient client(nullptr, nullptr, server.endpoint());
+        auto policy = immediateRetryPolicy(2);
+        policy.retryAfterCapMs = 3000;
+        policy.totalDeadlineMs = 5000;
+        client.setRetryPolicy(policy);
+        QSignalSpy retrySpy(&client, &YahooClient::retryScheduled);
+        QSignalSpy finishedSpy(&client, &YahooClient::finished);
+        QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("retry-date")));
+        QTRY_COMPARE_WITH_TIMEOUT(retrySpy.size(), 1, 2000);
+        QVERIFY(retrySpy.first().at(1).toInt() > 0);
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.size(), 1, 5000);
+        QCOMPARE(server.requests, 2);
+    }
+
+    void enforcesTotalDeadlineDuringActiveAttempt() {
+        MockYahooServer server;
+        QVERIFY(server.listen());
+        server.enqueue({200, R"({"chart":{"result":[],"error":null}})", 300});
+        YahooClient client(nullptr, nullptr, server.endpoint());
+        auto policy = immediateRetryPolicy(3);
+        policy.totalDeadlineMs = 60;
+        policy.perAttemptTimeoutMs = 1000;
+        client.setRetryPolicy(policy);
+        QSignalSpy finishedSpy(&client, &YahooClient::finished);
+        QSignalSpy diagnosticsSpy(&client, &YahooClient::diagnosticsFinished);
+        QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("active-deadline")));
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.size(), 1, 1000);
+        QCOMPARE(server.requests, 1);
+        QCOMPARE(qvariant_cast<YahooRequestDiagnostics>(diagnosticsSpy.first().first())
+                     .outcome, QStringLiteral("deadline_exceeded"));
+        QCOMPARE(qvariant_cast<YahooRequestDiagnostics>(diagnosticsSpy.first().first())
+                     .attempts.size(), 1);
+    }
+
     void enforcesTotalDeadlineAcrossRetryDelay() {
         MockYahooServer server;
         QVERIFY(server.listen());
