@@ -24,6 +24,8 @@ AdapterResult sampleResult(double value, bool includeMissing = true) {
     dataset.provenance.sourceUrl =
         QStringLiteral("https://api.stlouisfed.org/fred/series/observations");
     dataset.provenance.attributionId = QStringLiteral("FRED");
+    dataset.provenance.providerRelease = QStringLiteral("fixture-release");
+    dataset.provenance.providerVintage = QStringLiteral("2026-11-28");
     dataset.provenance.retrievedAt = QDateTime::fromString(
         QStringLiteral("2026-11-28T00:00:00.000Z"), Qt::ISODateWithMs);
     dataset.quality.status = DataStatus::Partial;
@@ -243,6 +245,85 @@ private slots:
             QStringLiteral("fred"), QStringLiteral("fred.gdp"), &error);
         QVERIFY2(loaded.has_value(), qPrintable(error));
         QCOMPARE(loaded->observations.size(), qsizetype(2));
+    }
+
+    void persistsProviderReleaseVintageAndRawProviderResponse() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("economic-provenance.sqlite"));
+        {
+            SqliteCanonicalDatasetStore store(path);
+            QString error;
+            QVERIFY2(store.open(&error), qPrintable(error));
+            EconomicDataIngestionService ingestion(store);
+            QVERIFY2(ingestion.persist(sampleResult(123.45), &error), qPrintable(error));
+        }
+
+        const QString connectionName = QStringLiteral("economic-provenance-readback");
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            database.setDatabaseName(path);
+            QVERIFY(database.open());
+            QSqlQuery metadata(database);
+            QVERIFY2(metadata.exec(QStringLiteral(
+                "SELECT provider_release,provider_vintage FROM economic_datasets "
+                "WHERE provider_id='fred' AND dataset_id='fred.gdp'")),
+                qPrintable(metadata.lastError().text()));
+            QVERIFY(metadata.next());
+            QCOMPARE(metadata.value(0).toString(), QStringLiteral("fixture-release"));
+            QCOMPARE(metadata.value(1).toString(), QStringLiteral("2026-11-28"));
+
+            QSqlQuery raw(database);
+            QVERIFY2(raw.exec(QStringLiteral(
+                "SELECT operation_id,request_id,payload_json,redacted_arguments "
+                "FROM provider_raw_results WHERE provider_id='fred'")),
+                qPrintable(raw.lastError().text()));
+            QVERIFY(raw.next());
+            QCOMPARE(raw.value(0).toString(), QStringLiteral("observations"));
+            QCOMPARE(raw.value(1).toString(), QStringLiteral("request-001"));
+            const QJsonDocument payload = QJsonDocument::fromJson(raw.value(2).toString().toUtf8());
+            QVERIFY(payload.isObject());
+            QVERIFY(payload.object().contains(QStringLiteral("observations")));
+            QVERIFY(raw.value(3).toString().contains(QStringLiteral("api_key=[REDACTED]")));
+            database.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+    }
+
+    void explorerPreservesVintageAndOrdersSamePeriodRevisionsDeterministically() {
+        SqliteCanonicalDatasetStore store(QStringLiteral(":memory:"));
+        QString error;
+        QVERIFY2(store.open(&error), qPrintable(error));
+        EconomicDataIngestionService ingestion(store);
+
+        AdapterResult first = sampleResult(100.0, false);
+        first.dataset->observations[0].realtimeStart = QDate(2025, 2, 1);
+        first.dataset->observations[0].realtimeEnd = QDate(2025, 3, 31);
+        QVERIFY2(ingestion.persist(first, &error), qPrintable(error));
+        AdapterResult revised = sampleResult(110.0, false);
+        revised.dataset->observations[0].realtimeStart = QDate(2025, 4, 1);
+        revised.dataset->observations[0].realtimeEnd = QDate(9999, 12, 31);
+        QVERIFY2(ingestion.persist(revised, &error), qPrintable(error));
+
+        oqt::application::ExplorerQuerySpecification specification;
+        specification.domain = oqt::application::ExplorerDomain::Economic;
+        specification.pageSize = 1;
+        const auto firstPage = store.queryDataset(
+            QStringLiteral("fred"), QStringLiteral("fred.gdp"), specification, &error);
+        QVERIFY2(firstPage.has_value(), qPrintable(error));
+        QCOMPARE(firstPage->observations.size(), qsizetype(1));
+        QCOMPARE(firstPage->observations.first().realtimeStart, QDate(2025, 2, 1));
+        QCOMPARE(firstPage->observations.first().realtimeEnd, QDate(2025, 3, 31));
+        QVERIFY(firstPage->hasMore);
+
+        specification.offset = 1;
+        const auto secondPage = store.queryDataset(
+            QStringLiteral("fred"), QStringLiteral("fred.gdp"), specification, &error);
+        QVERIFY2(secondPage.has_value(), qPrintable(error));
+        QCOMPARE(secondPage->observations.size(), qsizetype(1));
+        QCOMPARE(secondPage->observations.first().realtimeStart, QDate(2025, 4, 1));
+        QCOMPARE(secondPage->observations.first().realtimeEnd, QDate(9999, 12, 31));
+        QVERIFY(!secondPage->hasMore);
     }
 
     void upsertUpdatesExistingObservationWithoutDuplicates() {

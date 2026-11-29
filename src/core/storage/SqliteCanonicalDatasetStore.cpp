@@ -509,7 +509,7 @@ std::optional<ExplorerEconomicQueryPage> SqliteCanonicalDatasetStore::queryDatas
     exists.finish();
 
     QString sql = QStringLiteral(
-        "SELECT o.series_id,o.period,o.value,o.unit,o.frequency,o.geography,"
+        "SELECT o.series_id,o.period,o.realtime_start,o.realtime_end,o.value,o.unit,o.frequency,o.geography,"
         "o.seasonal_adjustment,o.measure_type,o.currency,o.base_currency,"
         "o.quote_currency,o.scale_multiplier,o.denominator "
         "FROM economic_observations o WHERE o.provider_id=? AND o.dataset_id=?");
@@ -541,17 +541,19 @@ std::optional<ExplorerEconomicQueryPage> SqliteCanonicalDatasetStore::queryDatas
         item.datasetId = datasetId;
         item.seriesId = query.value(0).toString();
         item.period = QDate::fromString(query.value(1).toString(), Qt::ISODate);
-        if (!query.isNull(2)) item.value = query.value(2).toDouble();
-        item.unit = query.value(3).toString();
-        item.frequency = query.value(4).toString();
-        item.geography = query.value(5).toString();
-        item.seasonalAdjustment = query.value(6).toString();
-        item.measureType = query.value(7).toString();
-        item.currency = query.value(8).toString();
-        item.baseCurrency = query.value(9).toString();
-        item.quoteCurrency = query.value(10).toString();
-        item.scaleMultiplier = query.value(11).toDouble();
-        item.denominator = query.value(12).toString();
+        item.realtimeStart = QDate::fromString(query.value(2).toString(), Qt::ISODate);
+        item.realtimeEnd = QDate::fromString(query.value(3).toString(), Qt::ISODate);
+        if (!query.isNull(4)) item.value = query.value(4).toDouble();
+        item.unit = query.value(5).toString();
+        item.frequency = query.value(6).toString();
+        item.geography = query.value(7).toString();
+        item.seasonalAdjustment = query.value(8).toString();
+        item.measureType = query.value(9).toString();
+        item.currency = query.value(10).toString();
+        item.baseCurrency = query.value(11).toString();
+        item.quoteCurrency = query.value(12).toString();
+        item.scaleMultiplier = query.value(13).toDouble();
+        item.denominator = query.value(14).toString();
         const QStringList errors = item.validate();
         if (!errors.isEmpty()) {
             setError(errorMessage, errors.join(QStringLiteral("; ")));
@@ -620,7 +622,7 @@ std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadData
         "FROM economic_observations WHERE provider_id=? AND dataset_id=? "
         "ORDER BY series_id DESC,period DESC,unit DESC,frequency DESC,geography DESC,"
         "seasonal_adjustment DESC,measure_type DESC,currency DESC,base_currency DESC,"
-        "quote_currency DESC,denominator DESC");
+        "quote_currency DESC,denominator DESC,realtime_start DESC,realtime_end DESC");
     if (pageSize > 0) observationsSql += QStringLiteral(" LIMIT ? OFFSET ?");
     observations.prepare(observationsSql);
     observations.addBindValue(providerId);

@@ -162,7 +162,8 @@ std::optional<ExplorerSqlQueryPlan> ExplorerSqlQueryBuilder::build(
                       QStringLiteral("o.geography"), QStringLiteral("o.seasonal_adjustment"),
                       QStringLiteral("o.measure_type"), QStringLiteral("o.currency"),
                       QStringLiteral("o.base_currency"), QStringLiteral("o.quote_currency"),
-                      QStringLiteral("o.denominator")};
+                      QStringLiteral("o.denominator"), QStringLiteral("o.realtime_start"),
+                      QStringLiteral("o.realtime_end")};
     for (const QString& key : stableKey) {
         const bool alreadyPresent = std::any_of(ordering.cbegin(), ordering.cend(),
             [&key](const QString& item) { return item.startsWith(key + QLatin1Char(' ')); });
