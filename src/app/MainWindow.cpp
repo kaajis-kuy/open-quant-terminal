@@ -12,14 +12,6 @@
 #include <QMenu>
 #include <QFileDialog>
 #include <QSaveFile>
-#include <QPainter>
-#include <QPaintEvent>
-#include <QMap>
-#include <QPointF>
-#include <QColor>
-#include <QPolygonF>
-#include <QSizePolicy>
-#include <limits>
 #include <utility>
 #include <QComboBox>
 #include <QDateEdit>
