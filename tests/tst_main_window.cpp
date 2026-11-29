@@ -90,6 +90,8 @@ private slots:
         QCOMPARE(tabs->count(), 3);
         QCOMPARE(tabs->tabText(0), QString("Market Explorer"));
         QCOMPARE(tabs->tabText(1), QString("Economic Data Explorer"));
+        QVERIFY(!window.findChild<QLineEdit*>(QStringLiteral("marketCatalogSearchInput"))->isEnabled());
+        QVERIFY(!window.findChild<QLineEdit*>(QStringLiteral("economicCatalogSearchInput"))->isEnabled());
         QCOMPARE(tabs->tabText(2), QString("Macro Calendar"));
         QVERIFY(window.findChild<QTableWidget*>("macroCalendarTable") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("macroCalendarApplyButton") != nullptr);

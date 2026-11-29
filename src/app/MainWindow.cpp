@@ -297,6 +297,9 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     m_marketCatalogSearchButton->setObjectName("marketCatalogSearchButton");
     m_marketCatalogClearButton = new QPushButton(QStringLiteral("Clear"), marketPage);
     m_marketCatalogClearButton->setObjectName("marketCatalogClearButton");
+    m_marketCatalogSearch->setEnabled(m_marketCatalog != nullptr);
+    m_marketCatalogSearchButton->setEnabled(m_marketCatalog != nullptr);
+    m_marketCatalogClearButton->setEnabled(m_marketCatalog != nullptr);
     marketCatalogSearchRow->addWidget(m_marketCatalogSearch, 1);
     marketCatalogSearchRow->addWidget(m_marketCatalogSearchButton);
     marketCatalogSearchRow->addWidget(m_marketCatalogClearButton);
@@ -463,6 +466,9 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     m_economicCatalogSearchButton->setObjectName("economicCatalogSearchButton");
     m_economicCatalogClearButton = new QPushButton(QStringLiteral("Clear"), economicPage);
     m_economicCatalogClearButton->setObjectName("economicCatalogClearButton");
+    m_economicCatalogSearch->setEnabled(m_economicCatalog != nullptr);
+    m_economicCatalogSearchButton->setEnabled(m_economicCatalog != nullptr);
+    m_economicCatalogClearButton->setEnabled(m_economicCatalog != nullptr);
     economicCatalogSearchRow->addWidget(m_economicCatalogSearch, 1);
     economicCatalogSearchRow->addWidget(m_economicCatalogSearchButton);
     economicCatalogSearchRow->addWidget(m_economicCatalogClearButton);
