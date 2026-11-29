@@ -149,3 +149,21 @@ Batch 3E implementation is complete on the existing feature branch. The final ex
 - Five OQT Notion pages updated: Progress & Session Log, Development Tracker, Testing/Bugs/Verification, Source Code Audit, Architecture & Technical Specs.
 - No new provider, database, schema migration, worker, microservice, Python dependency, production database test or live API call.
 - PR #25 remains Draft/Open/Unmerged. Batch 4 has not started.
+
+
+## Batch 3 — ACCEPTED by maintainer (2026-11-29)
+
+- Maintainer confirmation received to proceed after final exact-head verification.
+- Final branch head: `f099caa3bd304ae9252824b85c716b9c9b25b074`.
+- Exact-head Push workflow #46285284199: SUCCESS — Configure, Build, Run tests; 33/33 passed.
+- Exact-head PR workflow #46285291846: SUCCESS — Configure, Build, Run tests; 33/33 passed.
+- Batch 3A–3E completion evidence is recorded above. Global Batch 3 exit criteria are met: vintage/revision-aware observations, two economic providers behind the canonical port, provenance/quality preservation, and separate canonical macro event/calendar workflow.
+- Five OQT Notion tracking pages updated with final CI evidence and acceptance.
+- PR #25 remains Draft/Open/Unmerged. No merge was performed or authorized.
+- X230 integrated verification remains deferred until the release-candidate stage after Batch 6.
+
+## Next milestone — Batch 4 source audit
+
+- Batch 3 is accepted; Batch 4 planning/source audit is now unblocked.
+- Before implementation, inspect the current repository and roadmap to identify the highest-priority incomplete vertical workflow, existing reusable components, exact gaps, dependency boundaries, acceptance criteria and tests.
+- Do not infer Batch 4 scope from the batch number alone. Keep source audit and scope definition separate from implementation; no Batch 4 source changes are authorized until its scope is documented and reviewed.
