@@ -4,6 +4,7 @@
 #include "core/services/MacroEventIngestionService.h"
 
 #include <QSqlDatabase>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QtTest>
