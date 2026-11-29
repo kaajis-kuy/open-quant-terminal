@@ -764,7 +764,11 @@ void MainWindow::loadEconomicDataset() {
 void MainWindow::loadMarketTablePage(qint64 offset) {
     if (!m_marketQuery) return;
     QString error;
-    const auto specification = m_marketFilterPanel->specification(kExplorerPageSize, offset);
+    if (offset == 0)
+        m_marketActiveSpecification = m_marketFilterPanel->specification(kExplorerPageSize, 0);
+    auto specification = m_marketActiveSpecification;
+    specification.pageSize = kExplorerPageSize;
+    specification.offset = offset;
     const auto result = m_marketQuery->execute(
         m_marketProvider->text(), m_marketInstrument->text(),
         m_marketInterval->text(), specification, &error);
@@ -817,7 +821,11 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
 void MainWindow::loadEconomicTablePage(qint64 offset) {
     if (!m_economicQuery) return;
     QString error;
-    const auto specification = m_economicFilterPanel->specification(kExplorerPageSize, offset);
+    if (offset == 0)
+        m_economicActiveSpecification = m_economicFilterPanel->specification(kExplorerPageSize, 0);
+    auto specification = m_economicActiveSpecification;
+    specification.pageSize = kExplorerPageSize;
+    specification.offset = offset;
     const auto result = m_economicQuery->execute(
         m_economicProvider->text(), m_economicDataset->text(),
         specification, &error);
