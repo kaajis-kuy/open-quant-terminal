@@ -173,11 +173,16 @@ std::optional<oqt::data::MacroEventPage> SqliteMacroEventStore::queryLatestEvent
         setError(errorMessage, query.lastError().text());
         return std::nullopt;
     }
-    const QString provider = specification.providerId.trimmed();
-    const QString geography = specification.geography.trimmed();
-    const QString eventType = specification.eventType.trimmed();
+    QString provider = specification.providerId.trimmed();
+    QString geography = specification.geography.trimmed();
+    QString eventType = specification.eventType.trimmed();
     const QString asOf = specification.asOfUtc.has_value()
-        ? isoUtc(*specification.asOfUtc) : QString();
+        ? isoUtc(*specification.asOfUtc) : QStringLiteral("");
+    // A default-constructed QString is SQL NULL when bound. Optional filters
+    // must bind a non-null empty string because the query tests (? = '').
+    if (provider.isEmpty()) provider = QStringLiteral("");
+    if (geography.isEmpty()) geography = QStringLiteral("");
+    if (eventType.isEmpty()) eventType = QStringLiteral("");
     const int status = specification.status.has_value()
         ? static_cast<int>(*specification.status) : -1;
     query.addBindValue(provider); query.addBindValue(provider);
