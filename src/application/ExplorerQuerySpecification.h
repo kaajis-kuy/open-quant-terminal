@@ -7,6 +7,7 @@
 #include <QVector>
 
 #include <cmath>
+#include <limits>
 
 namespace oqt::application {
 
@@ -51,6 +52,8 @@ struct ExplorerQuerySpecification {
             errors.append(QStringLiteral("pageSize must be between 1 and 5000"));
         if (offset < 0)
             errors.append(QStringLiteral("offset cannot be negative"));
+        else if (offset > std::numeric_limits<qint64>::max() - pageSize)
+            errors.append(QStringLiteral("offset and pageSize exceed the supported range"));
 
         for (qsizetype i = 0; i < filters.size(); ++i) {
             const auto& filter = filters.at(i);
