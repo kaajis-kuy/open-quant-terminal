@@ -121,7 +121,7 @@ private slots:
         QVERIFY(lines.at(1).contains("\"GDP, nominal\""));
         QVERIFY(lines.at(1).contains("GDP, nominal"));
         QVERIFY(lines.at(1).contains("USD, billions"));
-        QVERIFY(lines.at(2).contains(",123.5,USD"));
+        QVERIFY(lines.at(2).contains(",123.5,\"USD, billions\","));
         QVERIFY(lines.at(1).contains("GDP, nominal"));
     }
 
