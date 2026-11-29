@@ -1,4 +1,5 @@
 #include "core/providers/FredPipeline.h"
+#include "core/providers/FredEconomicDataProvider.h"
 #include "core/services/EconomicDataIngestionService.h"
 #include "core/services/FredEconomicRefreshService.h"
 #include "core/storage/SqliteCanonicalDatasetStore.h"
@@ -54,6 +55,54 @@ private:
 class FredEconomicRefreshServiceTest final : public QObject {
     Q_OBJECT
 private slots:
+    void providerNeutralPortFetchesWithInternalCredentialResolution() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        FredRefreshMockServer server;
+        QVERIFY(server.listen());
+
+        storage::SqliteCanonicalDatasetStore store(
+            QDir(directory.path()).filePath("economic-neutral.sqlite"));
+        QString error;
+        QVERIFY2(store.open(&error), qPrintable(error));
+        services::EconomicDataIngestionService ingestion(store);
+        providers::FredClient client(nullptr, nullptr, server.endpoint());
+        providers::FredPipeline pipeline(&client);
+        const QString secret = QStringLiteral("neutral-integration-secret");
+        providers::FredEconomicDataProvider provider(pipeline, [&secret] { return secret; });
+        services::FredEconomicRefreshService refresh(provider, ingestion);
+        QSignalSpy spy(&refresh, &services::FredEconomicRefreshService::finished);
+
+        application::EconomicObservationFetchRequest request;
+        request.providerId = QStringLiteral("fred");
+        request.datasetId = QStringLiteral("fred.gdp");
+        request.seriesId = QStringLiteral("GDP");
+        request.requestId = QStringLiteral("neutral-refresh-001");
+        request.limit = 10;
+        QVERIFY(refresh.refresh(request));
+        QVERIFY(refresh.isBusy());
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 5000);
+        QVERIFY(!refresh.isBusy());
+        QCOMPARE(server.requestCount, 1);
+
+        const auto args = spy.takeFirst();
+        QCOMPARE(args.at(0).toString(), request.requestId);
+        QVERIFY2(args.at(1).toBool(), qPrintable(args.at(2).toString()));
+        const auto result = qvariant_cast<providers::AdapterResult>(args.at(3));
+        QVERIFY(result.isValid());
+        QVERIFY(!result.rawResult.redactedRequestArguments.join(";").contains(secret));
+        QCOMPARE(result.rawResult.requestId, request.requestId);
+        const auto persisted = store.loadDataset("fred", "fred.gdp", &error);
+        QVERIFY2(persisted.has_value(), qPrintable(error));
+        QCOMPARE(persisted->observations.size(), qsizetype(2));
+
+        application::EconomicDatasetDiscoveryRequest discovery;
+        discovery.providerId = QStringLiteral("fred");
+        discovery.query = QStringLiteral("gross domestic product");
+        discovery.requestId = QStringLiteral("fred-search-001");
+        QVERIFY(!provider.discoverDatasets(discovery, [](auto) {}));
+    }
+
     void fetchesNormalizesAndPersistsDataset() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());

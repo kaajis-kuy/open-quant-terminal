@@ -116,6 +116,10 @@ AdapterResult FredAdapter::normalize(
     dataset.schemaVersion = QStringLiteral("1.0");
     dataset.provenance.sourceUrl = QStringLiteral("https://api.stlouisfed.org/fred/series/observations");
     dataset.provenance.attributionId = QStringLiteral("FRED");
+    dataset.provenance.providerVintage = parameter(root, QStringLiteral("realtime_start"));
+    if (!dataset.provenance.providerVintage.isEmpty()) {
+        dataset.provenance.providerVintage += QStringLiteral("/") + parameter(root, QStringLiteral("realtime_end"));
+    }
     dataset.provenance.retrievedAt = context.requestedAt;
 
     const QJsonArray observations = observationsValue.toArray();
@@ -141,6 +145,8 @@ AdapterResult FredAdapter::normalize(
         observation.datasetId = context.datasetId;
         observation.seriesId = seriesId;
         observation.period = period;
+        observation.realtimeStart = QDate::fromString(row.value(QStringLiteral("realtime_start")).toString(), Qt::ISODate);
+        observation.realtimeEnd = QDate::fromString(row.value(QStringLiteral("realtime_end")).toString(), Qt::ISODate);
         observation.unit = unit;
         observation.frequency = frequency;
 

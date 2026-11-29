@@ -14,6 +14,7 @@ class MarketExplorerQuery;
 class EconomicDataExplorerQuery;
 class MarketInstrumentCatalogQuery;
 class EconomicDatasetCatalogQuery;
+class MacroCalendarQuery;
 }
 
 class QLabel;
@@ -22,6 +23,7 @@ class QComboBox;
 class QTableWidget;
 class QPushButton;
 class QProgressBar;
+class QDateEdit;
 class OqtChartWidget;
 namespace oqt::app { class ExplorerFilterPanel; }
 
@@ -46,12 +48,20 @@ public:
                oqt::application::EconomicDatasetCatalogQuery* economicCatalog,
                oqt::application::RefreshTaskController* refreshController,
                QWidget* parent = nullptr);
+    MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
+               oqt::application::EconomicDataExplorerQuery* economicQuery,
+               oqt::application::MarketInstrumentCatalogQuery* marketCatalog,
+               oqt::application::EconomicDatasetCatalogQuery* economicCatalog,
+               oqt::application::RefreshTaskController* refreshController,
+               oqt::application::MacroCalendarQuery* macroCalendarQuery,
+               QWidget* parent = nullptr);
 
 private:
     void loadMarketSeries();
     void loadEconomicDataset();
     void loadMarketTablePage(qint64 offset);
     void loadEconomicTablePage(qint64 offset);
+    void loadMacroCalendarPage(qint64 offset);
     void exportMarketCsv();
     void exportEconomicCsv();
     void loadCatalogSelectors();
@@ -72,6 +82,7 @@ private:
     oqt::application::MarketInstrumentCatalogQuery* m_marketCatalog = nullptr;
     oqt::application::EconomicDatasetCatalogQuery* m_economicCatalog = nullptr;
     oqt::application::RefreshTaskController* m_refreshController = nullptr;
+    oqt::application::MacroCalendarQuery* m_macroCalendarQuery = nullptr;
     QString m_marketRequestId;
     QString m_marketProviderSymbol;
     QString m_economicRequestId;
@@ -128,4 +139,18 @@ private:
     QString m_economicActiveProvider;
     QString m_economicActiveDataset;
     bool m_economicHasLoadedQuery = false;
+
+    QDateEdit* m_macroCalendarFromDate = nullptr;
+    QDateEdit* m_macroCalendarToDate = nullptr;
+    QLineEdit* m_macroCalendarProvider = nullptr;
+    QLineEdit* m_macroCalendarGeography = nullptr;
+    QLineEdit* m_macroCalendarEventType = nullptr;
+    QComboBox* m_macroCalendarStatusFilter = nullptr;
+    QLabel* m_macroCalendarSummary = nullptr;
+    QTableWidget* m_macroCalendarTable = nullptr;
+    QPushButton* m_macroCalendarPrevious = nullptr;
+    QPushButton* m_macroCalendarNext = nullptr;
+    QLabel* m_macroCalendarPageLabel = nullptr;
+    qint64 m_macroCalendarOffset = 0;
+    bool m_macroCalendarHasMore = false;
 };

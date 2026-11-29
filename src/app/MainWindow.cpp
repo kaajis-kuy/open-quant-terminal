@@ -5,6 +5,7 @@
 #include "application/ExplorerCsvExporter.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
+#include "application/MacroCalendarQuery.h"
 
 #include <QHeaderView>
 #include <QAction>
@@ -21,6 +22,9 @@
 #include <limits>
 #include <utility>
 #include <QComboBox>
+#include <QDateEdit>
+#include <QDate>
+#include <QTimeZone>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -101,6 +105,16 @@ void setCell(QTableWidget* table, int row, int column, const QString& value) {
 
 QString optionalNumber(const std::optional<double>& value) {
     return value ? QString::number(*value, 'g', 12) : QStringLiteral("—");
+}
+
+QString macroEventStatusText(oqt::data::MacroEventStatus status) {
+    switch (status) {
+    case oqt::data::MacroEventStatus::Scheduled: return QStringLiteral("Scheduled");
+    case oqt::data::MacroEventStatus::Released: return QStringLiteral("Released");
+    case oqt::data::MacroEventStatus::Cancelled: return QStringLiteral("Cancelled");
+    case oqt::data::MacroEventStatus::Delayed: return QStringLiteral("Delayed");
+    }
+    return QStringLiteral("Unknown");
 }
 
 } // namespace
@@ -265,13 +279,13 @@ private:
 };
 
 MainWindow::MainWindow(QWidget* parent)
-    : MainWindow(nullptr, nullptr, nullptr, nullptr, nullptr, parent) {
+    : MainWindow(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, parent) {
 }
 
 MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                        oqt::application::EconomicDataExplorerQuery* economicQuery,
                        QWidget* parent)
-    : MainWindow(marketQuery, economicQuery, nullptr, nullptr, nullptr, parent) {
+    : MainWindow(marketQuery, economicQuery, nullptr, nullptr, nullptr, nullptr, parent) {
 }
 
 MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
@@ -280,7 +294,7 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                        oqt::application::EconomicDatasetCatalogQuery* economicCatalog,
                        QWidget* parent)
     : MainWindow(marketQuery, economicQuery, marketCatalog, economicCatalog,
-                 nullptr, parent) {
+                 nullptr, nullptr, parent) {
 }
 
 MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
@@ -289,12 +303,24 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                        oqt::application::EconomicDatasetCatalogQuery* economicCatalog,
                        oqt::application::RefreshTaskController* refreshController,
                        QWidget* parent)
+    : MainWindow(marketQuery, economicQuery, marketCatalog, economicCatalog,
+                 refreshController, nullptr, parent) {
+}
+
+MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
+                       oqt::application::EconomicDataExplorerQuery* economicQuery,
+                       oqt::application::MarketInstrumentCatalogQuery* marketCatalog,
+                       oqt::application::EconomicDatasetCatalogQuery* economicCatalog,
+                       oqt::application::RefreshTaskController* refreshController,
+                       oqt::application::MacroCalendarQuery* macroCalendarQuery,
+                       QWidget* parent)
     : QMainWindow(parent),
       m_marketQuery(marketQuery),
       m_economicQuery(economicQuery),
       m_marketCatalog(marketCatalog),
       m_economicCatalog(economicCatalog),
-      m_refreshController(refreshController) {
+      m_refreshController(refreshController),
+      m_macroCalendarQuery(macroCalendarQuery) {
     setObjectName("mainWindow");
     setWindowTitle("Open Quant Terminal");
     resize(1280, 800);
@@ -614,6 +640,84 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     });
     tabs->addTab(economicPage, QStringLiteral("Economic Data Explorer"));
 
+    // Macro Calendar: read-only application query; no provider or SQLite access in UI.
+    auto* calendarPage = new QWidget(tabs);
+    auto* calendarLayout = new QVBoxLayout(calendarPage);
+    auto* calendarFilters = new QHBoxLayout();
+    m_macroCalendarFromDate = new QDateEdit(QDate::currentDate(), calendarPage);
+    m_macroCalendarFromDate->setObjectName("macroCalendarFromDate");
+    m_macroCalendarFromDate->setCalendarPopup(true);
+    m_macroCalendarToDate = new QDateEdit(QDate::currentDate().addDays(30), calendarPage);
+    m_macroCalendarToDate->setObjectName("macroCalendarToDate");
+    m_macroCalendarToDate->setCalendarPopup(true);
+    m_macroCalendarProvider = new QLineEdit(calendarPage);
+    m_macroCalendarProvider->setObjectName("macroCalendarProviderFilter");
+    m_macroCalendarProvider->setPlaceholderText("Provider");
+    m_macroCalendarGeography = new QLineEdit(calendarPage);
+    m_macroCalendarGeography->setObjectName("macroCalendarGeographyFilter");
+    m_macroCalendarGeography->setPlaceholderText("Geography");
+    m_macroCalendarEventType = new QLineEdit(calendarPage);
+    m_macroCalendarEventType->setObjectName("macroCalendarEventTypeFilter");
+    m_macroCalendarEventType->setPlaceholderText("Event type");
+    m_macroCalendarStatusFilter = new QComboBox(calendarPage);
+    m_macroCalendarStatusFilter->setObjectName("macroCalendarStatusFilter");
+    m_macroCalendarStatusFilter->addItem(QStringLiteral("All statuses"), -1);
+    m_macroCalendarStatusFilter->addItem(QStringLiteral("Scheduled"), 0);
+    m_macroCalendarStatusFilter->addItem(QStringLiteral("Released"), 1);
+    m_macroCalendarStatusFilter->addItem(QStringLiteral("Cancelled"), 2);
+    m_macroCalendarStatusFilter->addItem(QStringLiteral("Delayed"), 3);
+    auto* calendarApply = new QPushButton(QStringLiteral("Apply filters"), calendarPage);
+    calendarApply->setObjectName("macroCalendarApplyButton");
+    calendarFilters->addWidget(new QLabel(QStringLiteral("From"), calendarPage));
+    calendarFilters->addWidget(m_macroCalendarFromDate);
+    calendarFilters->addWidget(new QLabel(QStringLiteral("To"), calendarPage));
+    calendarFilters->addWidget(m_macroCalendarToDate);
+    calendarFilters->addWidget(m_macroCalendarProvider);
+    calendarFilters->addWidget(m_macroCalendarGeography);
+    calendarFilters->addWidget(m_macroCalendarEventType);
+    calendarFilters->addWidget(m_macroCalendarStatusFilter);
+    calendarFilters->addWidget(calendarApply);
+    calendarLayout->addLayout(calendarFilters);
+
+    m_macroCalendarSummary = new QLabel(
+        m_macroCalendarQuery ? QStringLiteral("Loading macro events…")
+                             : QStringLiteral("Macro calendar is unavailable."),
+        calendarPage);
+    m_macroCalendarSummary->setObjectName("macroCalendarSummary");
+    m_macroCalendarSummary->setWordWrap(true);
+    calendarLayout->addWidget(m_macroCalendarSummary);
+    m_macroCalendarTable = makeTable(calendarPage,
+        {QStringLiteral("Event"), QStringLiteral("Provider"), QStringLiteral("Geography"),
+         QStringLiteral("Scheduled (local)"), QStringLiteral("Actual release"),
+         QStringLiteral("Forecast"), QStringLiteral("Previous"), QStringLiteral("Actual"),
+         QStringLiteral("Unit"), QStringLiteral("Status"), QStringLiteral("Revision")},
+        QStringLiteral("macroCalendarTable"));
+    calendarLayout->addWidget(m_macroCalendarTable, 1);
+    auto* calendarNavigation = new QHBoxLayout();
+    m_macroCalendarPrevious = new QPushButton(QStringLiteral("Previous"), calendarPage);
+    m_macroCalendarPrevious->setObjectName("macroCalendarPreviousButton");
+    m_macroCalendarPageLabel = new QLabel(QStringLiteral("Page 1"), calendarPage);
+    m_macroCalendarPageLabel->setObjectName("macroCalendarPageLabel");
+    m_macroCalendarNext = new QPushButton(QStringLiteral("Next"), calendarPage);
+    m_macroCalendarNext->setObjectName("macroCalendarNextButton");
+    m_macroCalendarPrevious->setEnabled(false);
+    m_macroCalendarNext->setEnabled(false);
+    calendarNavigation->addWidget(m_macroCalendarPrevious);
+    calendarNavigation->addWidget(m_macroCalendarPageLabel);
+    calendarNavigation->addWidget(m_macroCalendarNext);
+    calendarNavigation->addStretch(1);
+    calendarLayout->addLayout(calendarNavigation);
+    QObject::connect(calendarApply, &QPushButton::clicked, this, [this] {
+        loadMacroCalendarPage(0);
+    });
+    QObject::connect(m_macroCalendarPrevious, &QPushButton::clicked, this, [this] {
+        loadMacroCalendarPage(qMax<qint64>(0, m_macroCalendarOffset - 100));
+    });
+    QObject::connect(m_macroCalendarNext, &QPushButton::clicked, this, [this] {
+        loadMacroCalendarPage(m_macroCalendarOffset + 100);
+    });
+    tabs->addTab(calendarPage, QStringLiteral("Macro Calendar"));
+
     rootLayout->addWidget(title);
     rootLayout->addWidget(subtitle);
     rootLayout->addWidget(tabs, 1);
@@ -628,8 +732,96 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                          this, &MainWindow::handleEconomicRefreshFinished);
     }
     loadCatalogSelectors();
+    if (m_macroCalendarQuery) loadMacroCalendarPage(0);
 }
 
+
+
+void MainWindow::loadMacroCalendarPage(qint64 offset) {
+    if (!m_macroCalendarTable || !m_macroCalendarSummary) return;
+    if (!m_macroCalendarQuery) {
+        m_macroCalendarSummary->setText(QStringLiteral("Macro calendar is unavailable."));
+        m_macroCalendarTable->setRowCount(0);
+        m_macroCalendarPrevious->setEnabled(false);
+        m_macroCalendarNext->setEnabled(false);
+        return;
+    }
+    const QDate fromDate = m_macroCalendarFromDate->date();
+    const QDate toDate = m_macroCalendarToDate->date();
+    if (!fromDate.isValid() || !toDate.isValid() || fromDate > toDate) {
+        m_macroCalendarSummary->setText(QStringLiteral("Invalid date range: start date must not be after end date."));
+        m_macroCalendarTable->setRowCount(0);
+        m_macroCalendarPrevious->setEnabled(false);
+        m_macroCalendarNext->setEnabled(false);
+        return;
+    }
+
+    oqt::application::MacroCalendarQuerySpecification specification;
+    specification.fromUtc = QDateTime(fromDate, QTime(0, 0), Qt::UTC);
+    specification.toUtc = QDateTime(toDate, QTime(23, 59, 59, 999), Qt::UTC);
+    specification.providerId = m_macroCalendarProvider->text().trimmed();
+    specification.geography = m_macroCalendarGeography->text().trimmed();
+    specification.eventType = m_macroCalendarEventType->text().trimmed();
+    const int status = m_macroCalendarStatusFilter->currentData().toInt();
+    if (status >= 0)
+        specification.status = static_cast<oqt::data::MacroEventStatus>(status);
+    specification.pageSize = 100;
+    specification.offset = offset;
+
+    QString error;
+    const auto page = m_macroCalendarQuery->execute(specification, &error);
+    m_macroCalendarTable->setRowCount(0);
+    if (!page) {
+        m_macroCalendarSummary->setText(
+            QStringLiteral("Macro calendar query failed: %1").arg(error));
+        m_macroCalendarPrevious->setEnabled(false);
+        m_macroCalendarNext->setEnabled(false);
+        m_macroCalendarPageLabel->setText(QStringLiteral("Unavailable"));
+        return;
+    }
+
+    m_macroCalendarOffset = page->offset;
+    m_macroCalendarHasMore = page->hasMore;
+    m_macroCalendarTable->setRowCount(static_cast<int>(page->events.size()));
+    for (qsizetype i = 0; i < page->events.size(); ++i) {
+        const auto& event = page->events.at(i);
+        const QTimeZone zone(event.timeZoneId.toUtf8());
+        const QDateTime scheduledLocal = zone.isValid()
+            ? event.scheduledAt.toTimeZone(zone) : event.scheduledAt.toUTC();
+        const QString scheduledText = scheduledLocal.toString(Qt::ISODateWithMs)
+            + QStringLiteral(" [") + event.timeZoneId + QStringLiteral("]");
+        setCell(m_macroCalendarTable, static_cast<int>(i), 0,
+                event.eventType + QStringLiteral(" · ") + event.eventId);
+        setCell(m_macroCalendarTable, static_cast<int>(i), 1, event.providerId);
+        setCell(m_macroCalendarTable, static_cast<int>(i), 2, event.geography);
+        setCell(m_macroCalendarTable, static_cast<int>(i), 3, scheduledText);
+        setCell(m_macroCalendarTable, static_cast<int>(i), 4,
+                event.actualReleaseAt.has_value()
+                    ? event.actualReleaseAt->toUTC().toString(Qt::ISODateWithMs)
+                    : QStringLiteral("—"));
+        setCell(m_macroCalendarTable, static_cast<int>(i), 5, optionalNumber(event.forecastValue));
+        setCell(m_macroCalendarTable, static_cast<int>(i), 6, optionalNumber(event.previousValue));
+        setCell(m_macroCalendarTable, static_cast<int>(i), 7, optionalNumber(event.actualValue));
+        setCell(m_macroCalendarTable, static_cast<int>(i), 8, event.unit);
+        setCell(m_macroCalendarTable, static_cast<int>(i), 9, macroEventStatusText(event.status));
+        setCell(m_macroCalendarTable, static_cast<int>(i), 10, event.revisionId);
+        for (int column = 0; column < m_macroCalendarTable->columnCount(); ++column) {
+            if (auto* cell = m_macroCalendarTable->item(static_cast<int>(i), column)) {
+                cell->setToolTip(QStringLiteral("Source: %1\nRevision: %2\nRevised at: %3")
+                    .arg(event.sourceUrl, event.revisionId,
+                         event.revisedAt.toUTC().toString(Qt::ISODateWithMs)));
+            }
+        }
+    }
+    m_macroCalendarSummary->setText(page->events.isEmpty()
+        ? QStringLiteral("No macro events match the selected range and filters.")
+        : QStringLiteral("%1 macro event(s) · one effective revision per event · read-only")
+              .arg(page->events.size()));
+    m_macroCalendarPrevious->setEnabled(m_macroCalendarOffset > 0);
+    m_macroCalendarNext->setEnabled(m_macroCalendarHasMore);
+    m_macroCalendarPageLabel->setText(
+        QStringLiteral("Page %1").arg(m_macroCalendarOffset / qMax<qsizetype>(1, page->pageSize) + 1));
+}
 
 void MainWindow::loadCatalogSelectors() {
     loadMarketCatalogPage(0);

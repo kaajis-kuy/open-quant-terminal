@@ -1,5 +1,6 @@
 #pragma once
 
+#include "application/EconomicDataProviderPort.h"
 #include "core/providers/FredPipeline.h"
 #include "core/services/EconomicDataIngestionService.h"
 
@@ -17,6 +18,10 @@ public:
         oqt::providers::FredPipeline& pipeline,
         EconomicDataIngestionService& ingestion,
         QObject* parent = nullptr);
+    explicit FredEconomicRefreshService(
+        oqt::application::EconomicDataProviderPort& provider,
+        EconomicDataIngestionService& ingestion,
+        QObject* parent = nullptr);
 
     [[nodiscard]] bool isBusy() const;
     void cancel();
@@ -26,6 +31,8 @@ public:
         QString datasetId,
         QString requestId,
         int maxPages = 10);
+    [[nodiscard]] bool refresh(
+        oqt::application::EconomicObservationFetchRequest request);
 
 signals:
     void finished(const QString& requestId,
@@ -38,7 +45,8 @@ private:
         const QString& requestId,
         const oqt::providers::AdapterResult& result);
 
-    oqt::providers::FredPipeline& m_pipeline;
+    oqt::providers::FredPipeline* m_pipeline = nullptr;
+    oqt::application::EconomicDataProviderPort* m_provider = nullptr;
     EconomicDataIngestionService& m_ingestion;
     QString m_activeRequestId;
 };

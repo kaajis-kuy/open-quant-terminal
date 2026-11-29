@@ -23,17 +23,26 @@ add_executable(open-quant-terminal
     src/app/AppCompositionRoot.cpp
     src/app/AppCompositionRoot.h
     src/application/DataExplorerQueries.h
+    src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
     src/application/InstrumentRepository.h
     src/application/ProviderCatalog.h
     src/application/MarketDataProviderPort.h
+    src/application/EconomicProviderCatalog.h
+    src/application/EconomicDataProviderPort.h
     src/application/RefreshTaskController.h
     src/core/data/CatalogData.h
     src/app/MainWindow.cpp
     src/app/MainWindow.h
     src/core/data/CanonicalData.cpp
     src/core/data/CanonicalData.h
+    src/core/data/MacroEvent.cpp
+    src/core/data/MacroEvent.h
+    src/core/storage/SqliteMacroEventStore.cpp
+    src/core/storage/SqliteMacroEventStore.h
+    src/core/services/MacroEventIngestionService.cpp
+    src/core/services/MacroEventIngestionService.h
     src/core/data/CanonicalInstrument.h
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
@@ -77,6 +86,12 @@ add_executable(open-quant-terminal
     src/core/providers/FredClient.h
     src/core/providers/FredPipeline.cpp
     src/core/providers/FredPipeline.h
+    src/core/providers/FredEconomicDataProvider.cpp
+    src/core/providers/FredEconomicDataProvider.h
+    src/core/providers/BlsAdapter.cpp
+    src/core/providers/BlsAdapter.h
+    src/core/providers/BlsEconomicDataProvider.cpp
+    src/core/providers/BlsEconomicDataProvider.h
 )
 
 target_link_libraries(open-quant-terminal
@@ -102,6 +117,8 @@ if(OQT_BUILD_TESTS)
         src/app/MainWindow.cpp
         src/app/MainWindow.h
         src/application/DataExplorerQueries.h
+        src/application/MacroCalendarQuery.h
+        src/core/data/MacroEvent.h
         src/application/CatalogQueries.h
         src/application/RefreshTaskController.h
         src/core/data/CatalogData.h
@@ -343,6 +360,56 @@ if(OQT_BUILD_TESTS)
 
     add_test(NAME tst_fred_adapter COMMAND tst_fred_adapter)
 
+    add_executable(tst_bls_adapter
+        tests/tst_bls_adapter.cpp
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+
+    target_link_libraries(tst_bls_adapter
+        PRIVATE
+            Qt6::Test
+            Qt6::Core
+    )
+
+    target_include_directories(tst_bls_adapter
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+
+    add_test(NAME tst_bls_adapter COMMAND tst_bls_adapter)
+
+    add_executable(tst_bls_economic_data_provider
+        tests/tst_bls_economic_data_provider.cpp
+        src/core/providers/BlsEconomicDataProvider.cpp
+        src/core/providers/BlsEconomicDataProvider.h
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_bls_economic_data_provider
+        PRIVATE Qt6::Test Qt6::Core Qt6::Network
+    )
+    target_include_directories(tst_bls_economic_data_provider
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(NAME tst_bls_economic_data_provider COMMAND tst_bls_economic_data_provider)
+
     add_executable(tst_yahoo_finance_adapter
         tests/tst_yahoo_finance_adapter.cpp
         src/core/providers/YahooFinanceAdapter.cpp
@@ -492,6 +559,8 @@ if(OQT_BUILD_TESTS)
         tests/tst_fred_pipeline.cpp
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
+        src/core/providers/FredEconomicDataProvider.cpp
+        src/core/providers/FredEconomicDataProvider.h
         src/core/services/ProviderNormalizationService.cpp
         src/core/services/ProviderNormalizationService.h
         src/core/providers/FredClient.cpp
@@ -615,6 +684,8 @@ if(OQT_BUILD_TESTS)
         src/core/storage/SqliteCanonicalDatasetStore.h
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
+        src/core/providers/FredEconomicDataProvider.cpp
+        src/core/providers/FredEconomicDataProvider.h
         src/core/providers/FredClient.cpp
         src/core/providers/FredClient.h
         src/core/providers/FredRequestBuilder.cpp
@@ -644,8 +715,15 @@ if(OQT_BUILD_TESTS)
 
     add_executable(tst_app_composition_root
         tests/tst_app_composition_root.cpp
+        src/application/MacroCalendarQuery.h
         src/app/AppCompositionRoot.cpp
         src/app/AppCompositionRoot.h
+        src/core/data/MacroEvent.cpp
+        src/core/data/MacroEvent.h
+        src/core/storage/SqliteMacroEventStore.cpp
+        src/core/storage/SqliteMacroEventStore.h
+        src/core/services/MacroEventIngestionService.cpp
+        src/core/services/MacroEventIngestionService.h
         src/application/RefreshTaskController.h
         src/core/services/FredEconomicRefreshService.cpp
         src/core/services/FredEconomicRefreshService.h
@@ -667,6 +745,12 @@ if(OQT_BUILD_TESTS)
         src/core/storage/SqliteMarketDataStore.h
         src/core/providers/FredPipeline.cpp
         src/core/providers/FredPipeline.h
+        src/core/providers/FredEconomicDataProvider.cpp
+        src/core/providers/FredEconomicDataProvider.h
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/BlsEconomicDataProvider.cpp
+        src/core/providers/BlsEconomicDataProvider.h
         src/core/providers/FredClient.cpp
         src/core/providers/FredClient.h
         src/core/providers/FredRequestBuilder.cpp
@@ -751,6 +835,28 @@ if(OQT_BUILD_TESTS)
     add_test(NAME tst_explorer_store_query_execution
              COMMAND tst_explorer_store_query_execution)
 
+
+    add_executable(tst_macro_event_store
+        tests/tst_macro_event_store.cpp
+        src/core/data/MacroEvent.cpp
+        src/core/data/MacroEvent.h
+        src/core/storage/SqliteMacroEventStore.cpp
+        src/core/storage/SqliteMacroEventStore.h
+        src/core/storage/SqliteCanonicalDatasetStore.cpp
+        src/core/storage/SqliteCanonicalDatasetStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/services/MacroEventIngestionService.cpp
+        src/core/services/MacroEventIngestionService.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/CatalogData.h
+        src/application/ExplorerQuerySpecification.h
+    )
+    target_link_libraries(tst_macro_event_store PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_macro_event_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_macro_event_store COMMAND tst_macro_event_store)
+
     add_executable(tst_provider_catalog_and_port
         tests/tst_provider_catalog_and_port.cpp
         src/application/ProviderCatalog.h
@@ -763,6 +869,23 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_provider_catalog_and_port PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_provider_catalog_and_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_provider_catalog_and_port COMMAND tst_provider_catalog_and_port)
+
+    add_executable(tst_economic_provider_port
+        tests/tst_economic_provider_port.cpp
+        src/application/EconomicProviderCatalog.h
+        src/application/EconomicDataProviderPort.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_economic_provider_port PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_economic_provider_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_economic_provider_port COMMAND tst_economic_provider_port)
 
     add_executable(tst_market_data_refresh_service
         tests/tst_market_data_refresh_service.cpp
@@ -831,6 +954,16 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_instrument_master PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
     target_include_directories(tst_instrument_master PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_instrument_master COMMAND tst_instrument_master)
+
+
+    add_executable(tst_macro_calendar_query
+        tests/tst_macro_calendar_query.cpp
+        src/application/MacroCalendarQuery.h
+        src/core/data/MacroEvent.h
+    )
+    target_link_libraries(tst_macro_calendar_query PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_macro_calendar_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_macro_calendar_query COMMAND tst_macro_calendar_query)
 
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"

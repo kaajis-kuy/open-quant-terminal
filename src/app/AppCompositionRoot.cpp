@@ -30,15 +30,22 @@ bool ensureParentDirectory(const QString& databasePath, QString* errorMessage) {
 
 void AppCompositionRoot::reset() {
     m_providerCatalog = {};
+    m_economicProviderCatalog = {};
     m_marketInstrumentCatalogQuery.reset();
     m_economicDatasetCatalogQuery.reset();
+    m_macroCalendarQuery.reset();
     m_marketExplorerQuery.reset();
     m_economicDataExplorerQuery.reset();
+    m_blsRefresh.reset();
     m_fredRefresh.reset();
     m_marketRefresh.reset();
     m_yahooProvider.reset();
+    m_blsEconomicProvider.reset();
+    m_fredEconomicProvider.reset();
     m_fredPipeline.reset();
     m_yahooPipeline.reset();
+    m_macroEventIngestion.reset();
+    m_macroEventStore.reset();
     m_economicIngestion.reset();
     m_marketIngestion.reset();
     m_economicStore.reset();
@@ -170,9 +177,61 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
         if (m_economicStore->open(&economicError)) {
             m_economicIngestion = std::make_unique<services::EconomicDataIngestionService>(
                 *m_economicStore);
+            m_macroEventStore = std::make_unique<storage::SqliteMacroEventStore>(
+                m_economicDatabasePath);
+            if (m_macroEventStore->open(&economicError)) {
+                m_macroEventIngestion = std::make_unique<services::MacroEventIngestionService>(
+                    *m_macroEventStore);
+                m_macroCalendarQuery = std::make_unique<application::MacroCalendarQuery>(
+                    [store = m_macroEventStore.get()](
+                        const oqt::data::MacroEventQuery& request, QString* error) {
+                        return store->queryLatestEvents(request, error);
+                    });
+            } else {
+                m_macroEventStore.reset();
+            }
             m_fredPipeline = std::make_unique<providers::FredPipeline>();
+            m_fredEconomicProvider = std::make_unique<providers::FredEconomicDataProvider>(
+                *m_fredPipeline, [] { return qEnvironmentVariable("OQT_FRED_API_KEY").trimmed(); });
             m_fredRefresh = std::make_unique<services::FredEconomicRefreshService>(
-                *m_fredPipeline, *m_economicIngestion);
+                *m_fredEconomicProvider, *m_economicIngestion);
+            m_blsEconomicProvider = std::make_unique<providers::BlsEconomicDataProvider>();
+            m_blsRefresh = std::make_unique<services::FredEconomicRefreshService>(
+                *m_blsEconomicProvider, *m_economicIngestion);
+            application::EconomicProviderDescriptor bls;
+            bls.providerId = QStringLiteral("bls");
+            bls.displayName = QStringLiteral("U.S. Bureau of Labor Statistics");
+            bls.attribution = QStringLiteral(
+                "U.S. Bureau of Labor Statistics; retrieved date and the required BLS disclaimer are preserved in provenance");
+            bls.termsUrl = QStringLiteral("https://www.bls.gov/developers/termsOfService.htm");
+            bls.authentication = application::EconomicProviderAuthentication::None;
+            bls.availability = application::EconomicProviderAvailability::Enabled;
+            bls.capabilities.operations = {QStringLiteral("observations.fetch")};
+            bls.capabilities.frequencies = {QStringLiteral("monthly")};
+            bls.capabilities.supportsDateRanges = true;
+            bls.capabilities.supportsVintages = false;
+            bls.capabilities.supportsDatasetDiscovery = false;
+            QString blsCatalogError;
+            m_economicProviderCatalog.registerProvider(std::move(bls), &blsCatalogError);
+            connect(m_blsRefresh.get(),
+                    &services::FredEconomicRefreshService::finished,
+                    this, &application::RefreshTaskController::economicRefreshFinished);
+            application::EconomicProviderDescriptor fred;
+            fred.providerId = QStringLiteral("fred");
+            fred.displayName = QStringLiteral("Federal Reserve Economic Data");
+            fred.attribution = QStringLiteral("Federal Reserve Bank of St. Louis");
+            fred.termsUrl = QStringLiteral("https://fred.stlouisfed.org/docs/api/terms_of_use.html");
+            fred.authentication = application::EconomicProviderAuthentication::ApiKey;
+            fred.availability = application::EconomicProviderAvailability::RequiresConfiguration;
+            fred.capabilities.operations = {QStringLiteral("observations.fetch")};
+            fred.capabilities.frequencies = {
+                QStringLiteral("daily"), QStringLiteral("weekly"),
+                QStringLiteral("monthly"), QStringLiteral("quarterly"), QStringLiteral("annual")};
+            fred.capabilities.supportsDateRanges = true;
+            fred.capabilities.supportsVintages = true;
+            fred.capabilities.supportsDatasetDiscovery = false;
+            QString economicCatalogError;
+            m_economicProviderCatalog.registerProvider(std::move(fred), &economicCatalogError);
             connect(m_fredRefresh.get(),
                     &services::FredEconomicRefreshService::finished,
                     this, &application::RefreshTaskController::economicRefreshFinished);
@@ -217,23 +276,77 @@ const ModuleStartupStatus& AppCompositionRoot::economicStatus() const { return m
 QString AppCompositionRoot::marketDatabasePath() const { return m_marketDatabasePath; }
 QString AppCompositionRoot::economicDatabasePath() const { return m_economicDatabasePath; }
 
-bool AppCompositionRoot::refreshEconomicData(
-    providers::FredObservationRequest request, QString datasetId, QString requestId,
-    QString* errorMessage, int maxPages) {
-    if (!m_economicStatus.available || !m_fredRefresh) {
+bool AppCompositionRoot::persistMacroEventRevision(
+    const oqt::data::MacroEventRevision& event, QString* errorMessage) {
+    if (!m_economicStatus.available || !m_macroEventIngestion) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic macro event module is unavailable");
+        return false;
+    }
+    return m_macroEventIngestion->persist(event, errorMessage);
+}
+
+std::optional<oqt::data::MacroEventPage> AppCompositionRoot::queryMacroEvents(
+    const oqt::data::MacroEventQuery& query, QString* errorMessage) const {
+    if (!m_economicStatus.available || !m_macroEventStore) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic macro event module is unavailable");
+        return std::nullopt;
+    }
+    return m_macroEventStore->query(query, errorMessage);
+}
+
+bool AppCompositionRoot::refreshEconomicObservations(
+    application::EconomicObservationFetchRequest request, QString* errorMessage) {
+    if (!m_economicStatus.available) {
         if (errorMessage) *errorMessage = QStringLiteral("Economic data module is unavailable");
         return false;
     }
-    const QString apiKey = qEnvironmentVariable("OQT_FRED_API_KEY").trimmed();
-    if (apiKey.isEmpty()) {
-        if (errorMessage) *errorMessage = QStringLiteral("FRED API key is not configured (OQT_FRED_API_KEY)");
+    services::FredEconomicRefreshService* refresh = nullptr;
+    if (request.providerId == QStringLiteral("bls")) refresh = m_blsRefresh.get();
+    else if (request.providerId == QStringLiteral("fred")) refresh = m_fredRefresh.get();
+    if (!refresh) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic provider is not registered for refresh");
         return false;
     }
-    request.apiKey = apiKey;
-    const bool started = m_fredRefresh->refresh(std::move(request), std::move(datasetId),
-                                                std::move(requestId), maxPages);
-    if (!started && errorMessage)
-        *errorMessage = QStringLiteral("FRED refresh could not be started; check request validity or busy state");
+    const bool started = refresh->refresh(std::move(request));
+    if (!started && errorMessage) {
+        *errorMessage = QStringLiteral("Economic observation refresh could not be started");
+    } else if (errorMessage) {
+        errorMessage->clear();
+    }
+    return started;
+}
+
+bool AppCompositionRoot::refreshEconomicData(
+    providers::FredObservationRequest request, QString datasetId, QString requestId,
+    QString* errorMessage, int maxPages) {
+    if (!m_economicStatus.available || !m_fredRefresh || !m_fredEconomicProvider) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic data module is unavailable");
+        return false;
+    }
+    application::EconomicObservationFetchRequest neutral;
+    neutral.providerId = QStringLiteral("fred");
+    neutral.datasetId = datasetId.trimmed();
+    neutral.seriesId = request.seriesId.trimmed();
+    neutral.requestId = requestId.trimmed();
+    neutral.startDate = request.observationStart;
+    neutral.endDate = request.observationEnd;
+    neutral.units = request.units;
+    neutral.frequency = request.frequency;
+    neutral.aggregationMethod = request.aggregationMethod;
+    neutral.outputType = request.outputType;
+    neutral.sortOrder = request.sortOrder;
+    neutral.orderBy = request.orderBy;
+    neutral.limit = request.limit;
+    neutral.offset = request.offset;
+    neutral.maxPages = maxPages;
+    request.apiKey.clear(); // Credentials are resolved only inside FredEconomicDataProvider.
+    const bool started = m_fredRefresh->refresh(std::move(neutral));
+    if (!started && errorMessage) {
+        const QString providerError = m_fredEconomicProvider->lastError();
+        *errorMessage = providerError.isEmpty()
+            ? QStringLiteral("FRED refresh could not be started")
+            : providerError;
+    }
     else if (errorMessage)
         errorMessage->clear();
     return started;
@@ -262,13 +375,16 @@ bool AppCompositionRoot::startEconomicRefresh(
 }
 
 void AppCompositionRoot::cancelMarketRefresh() { if (m_marketRefresh) m_marketRefresh->cancel(); }
-void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); }
+void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); if (m_blsRefresh) m_blsRefresh->cancel(); }
 
 services::MarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
     return m_marketRefresh.get();
 }
 const application::ProviderCatalog& AppCompositionRoot::providerCatalog() const {
     return m_providerCatalog;
+}
+const application::EconomicProviderCatalog& AppCompositionRoot::economicProviderCatalog() const {
+    return m_economicProviderCatalog;
 }
 services::FredEconomicRefreshService* AppCompositionRoot::economicRefreshService() {
     return m_fredRefresh.get();
@@ -284,6 +400,9 @@ application::MarketInstrumentCatalogQuery* AppCompositionRoot::marketInstrumentC
 }
 application::EconomicDatasetCatalogQuery* AppCompositionRoot::economicDatasetCatalogQuery() {
     return m_economicDatasetCatalogQuery.get();
+}
+application::MacroCalendarQuery* AppCompositionRoot::macroCalendarQuery() {
+    return m_macroCalendarQuery.get();
 }
 
 } // namespace oqt::app

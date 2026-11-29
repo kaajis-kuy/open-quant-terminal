@@ -65,6 +65,9 @@ private slots:
         QCOMPARE(result.dataset->observations.at(0).period, QDate(2020, 1, 1));
         QCOMPARE(*result.dataset->observations.at(0).value, 21000.5);
         QCOMPARE(result.dataset->observations.at(0).seriesId, QStringLiteral("GDP"));
+        QCOMPARE(result.dataset->observations.at(0).realtimeStart, QDate(2026, 1, 15));
+        QCOMPARE(result.dataset->observations.at(0).realtimeEnd, QDate(2026, 1, 15));
+        QCOMPARE(result.dataset->provenance.providerVintage, QStringLiteral("2026-01-15/2026-01-15"));
         QCOMPARE(result.dataset->observations.at(0).unit, QStringLiteral("Billions of Dollars"));
         QCOMPARE(result.dataset->quality.status, oqt::data::DataStatus::Ok);
     }
