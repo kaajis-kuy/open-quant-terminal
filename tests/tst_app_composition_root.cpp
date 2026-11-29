@@ -41,6 +41,125 @@ private slots:
         QCOMPARE(result->pageSize, qsizetype(2));
     }
 
+    void marketSpecificationIsForwardedToApplicationLoader() {
+        bool called = false;
+        oqt::application::MarketExplorerQuery query(
+            [&called](const QString& provider, const QString& instrument,
+                      const QString& interval,
+                      const oqt::application::ExplorerQuerySpecification& specification,
+                      QString*)
+                -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
+                called = true;
+                QCOMPARE(provider, QStringLiteral("yahoo_finance"));
+                QCOMPARE(instrument, QStringLiteral("AAPL"));
+                QCOMPARE(interval, QStringLiteral("1d"));
+                QCOMPARE(specification.domain, oqt::application::ExplorerDomain::Market);
+                QCOMPARE(specification.pageSize, qsizetype(25));
+                QCOMPARE(specification.offset, qint64(50));
+                QCOMPARE(specification.filters.size(), 1);
+                QCOMPARE(specification.filters.first().field, oqt::application::ExplorerField::Close);
+                QCOMPARE(specification.filters.first().value, QStringLiteral("100"));
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = provider;
+                series.instrumentId = instrument;
+                series.interval = interval;
+                return oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                    std::move(series), true, specification.offset, specification.pageSize};
+            });
+        oqt::application::ExplorerQuerySpecification specification;
+        specification.domain = oqt::application::ExplorerDomain::Market;
+        specification.pageSize = 25;
+        specification.offset = 50;
+        specification.filters.append({oqt::application::ExplorerField::Close,
+                                      oqt::application::FilterOperator::GreaterThan,
+                                      QStringLiteral("100")});
+        QString error;
+        const auto result = query.execute("yahoo_finance", "AAPL", "1d", specification, &error);
+        QVERIFY2(result.has_value(), qPrintable(error));
+        QVERIFY(called);
+        QVERIFY(result->hasMore);
+        QCOMPARE(result->nextOffset, qint64(50));
+    }
+
+    void marketSpecificationRejectsWrongDomainAndInvalidFilterBeforeLoader() {
+        bool called = false;
+        oqt::application::MarketExplorerQuery query(
+            [&called](const QString&, const QString&, const QString&,
+                      const oqt::application::ExplorerQuerySpecification&, QString*)
+                -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
+                called = true;
+                return std::nullopt;
+            });
+        oqt::application::ExplorerQuerySpecification specification;
+        specification.domain = oqt::application::ExplorerDomain::Economic;
+        QString error;
+        QVERIFY(!query.execute("provider", "instrument", "1d", specification, &error));
+        QVERIFY(error.contains("Market"));
+        QVERIFY(!called);
+
+        specification.domain = oqt::application::ExplorerDomain::Market;
+        specification.filters.append({oqt::application::ExplorerField::Close,
+                                      oqt::application::FilterOperator::Equal,
+                                      QStringLiteral("not-numeric")});
+        QVERIFY(!query.execute("provider", "instrument", "1d", specification, &error));
+        QVERIFY(error.contains("finite numeric"));
+        QVERIFY(!called);
+    }
+
+    void economicSpecificationIsForwardedToApplicationLoader() {
+        bool called = false;
+        oqt::application::EconomicDataExplorerQuery query(
+            [&called](const QString& provider, const QString& dataset,
+                      const oqt::application::ExplorerQuerySpecification& specification,
+                      QString*)
+                -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
+                called = true;
+                QCOMPARE(provider, QStringLiteral("fred"));
+                QCOMPARE(dataset, QStringLiteral("fred.gdp"));
+                QCOMPARE(specification.domain, oqt::application::ExplorerDomain::Economic);
+                QCOMPARE(specification.pageSize, qsizetype(40));
+                QCOMPARE(specification.offset, qint64(80));
+                QCOMPARE(specification.filterLogic, oqt::application::FilterLogic::Any);
+                QCOMPARE(specification.filters.size(), 1);
+                oqt::data::CanonicalDataset data;
+                data.providerId = provider;
+                data.datasetId = dataset;
+                return oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                    std::move(data), false, specification.offset, specification.pageSize};
+            });
+        oqt::application::ExplorerQuerySpecification specification;
+        specification.domain = oqt::application::ExplorerDomain::Economic;
+        specification.pageSize = 40;
+        specification.offset = 80;
+        specification.filterLogic = oqt::application::FilterLogic::Any;
+        specification.filters.append({oqt::application::ExplorerField::SeriesId,
+                                      oqt::application::FilterOperator::Contains,
+                                      QStringLiteral("GDP")});
+        QString error;
+        const auto result = query.execute("fred", "fred.gdp", specification, &error);
+        QVERIFY2(result.has_value(), qPrintable(error));
+        QVERIFY(called);
+        QVERIFY(!result->hasMore);
+        QCOMPARE(result->nextOffset, qint64(80));
+    }
+
+    void economicSpecificationRejectsWrongDomain() {
+        bool called = false;
+        oqt::application::EconomicDataExplorerQuery query(
+            [&called](const QString&, const QString&,
+                      const oqt::application::ExplorerQuerySpecification&, QString*)
+                -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
+                called = true;
+                return std::nullopt;
+            });
+        oqt::application::ExplorerQuerySpecification specification;
+        specification.domain = oqt::application::ExplorerDomain::Market;
+        QString error;
+        QVERIFY(!query.execute("fred", "fred.gdp", specification, &error));
+        QVERIFY(error.contains("Economic"));
+        QVERIFY(!called);
+    }
+
     void economicExplorerQueryValidatesRequiredIdentifiers() {
         oqt::application::EconomicDataExplorerQuery query(
             [](const QString&, const QString&, qsizetype, qint64, QString*)
@@ -84,9 +203,8 @@ private slots:
     void economicDatabaseFailureDoesNotDisableMarketModule() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
-
         const QString blockedPath = QDir(directory.path()).filePath("economic.sqlite");
-        QVERIFY(QDir().mkpath(blockedPath)); // SQLite cannot open a directory as a database file.
+        QVERIFY(QDir().mkpath(blockedPath));
 
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
@@ -104,7 +222,6 @@ private slots:
         QVERIFY(composition.economicRefreshService() == nullptr);
         QVERIFY(composition.economicDataExplorerQuery() == nullptr);
         QVERIFY(composition.economicDatasetCatalogQuery() == nullptr);
-
         const auto marketCatalog = composition.marketInstrumentCatalogQuery()->execute({}, 10, 0, &error);
         QVERIFY2(marketCatalog.has_value(), qPrintable(error));
         QVERIFY(marketCatalog->entries.isEmpty());
@@ -113,7 +230,6 @@ private slots:
     void marketDatabaseFailureDoesNotDisableEconomicModule() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
-
         const QString blockedPath = QDir(directory.path()).filePath("market.sqlite");
         QVERIFY(QDir().mkpath(blockedPath));
 
@@ -133,7 +249,6 @@ private slots:
         QVERIFY(composition.marketExplorerQuery() == nullptr);
         QVERIFY(composition.marketInstrumentCatalogQuery() == nullptr);
         QVERIFY(composition.economicRefreshService() != nullptr);
-
         const auto economicCatalog = composition.economicDatasetCatalogQuery()->execute({}, 10, 0, &error);
         QVERIFY2(economicCatalog.has_value(), qPrintable(error));
         QVERIFY(economicCatalog->entries.isEmpty());
@@ -143,7 +258,6 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const QString sharedPath = QDir(directory.path()).filePath("shared.sqlite");
-
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
         config.marketDatabasePath = sharedPath;
@@ -160,14 +274,12 @@ private slots:
     void missingFredKeyIsReportedWithoutStartingRequest() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
-
         oqt::app::AppCompositionConfig config;
         config.appDataDirectory = directory.path();
         oqt::app::AppCompositionRoot composition;
         QString error;
         QVERIFY(composition.initialize(config, &error));
         QVERIFY(composition.economicStatus().available);
-
         qunsetenv("OQT_FRED_API_KEY");
         oqt::providers::FredObservationRequest request;
         request.seriesId = QStringLiteral("GDP");
