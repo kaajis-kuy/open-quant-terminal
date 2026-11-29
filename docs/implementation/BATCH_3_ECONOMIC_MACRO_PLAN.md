@@ -4,7 +4,7 @@
 - Tracking issue: [#25](https://github.com/kaajis-kuy/open-quant-terminal/issues/25)
 - Base: Batch 2 accepted head `aae56839e7466eeb74e517888a48b59bbca026cb`
 - Branch: `feature/batch-3-economic-macro-research`
-- Status: source audit and implementation plan; no Batch 3 feature implementation accepted yet.
+- Status: Batch 3A–3D ACCEPTED; Batch 3E scope defined after source audit; implementation not yet started.
 
 ## 1. Source audit
 
@@ -68,3 +68,73 @@
 - Macro events are modeled independently from time-series observations.
 - Provenance and quality survive normalization, persistence and read queries.
 - Exact-head Linux/Qt CI passes Configure, Build and Run tests for every sub-batch.
+
+
+## 5. Batch 3E — Macro Calendar Application Workflow
+
+### Source audit at 3D accepted head
+- Accepted branch head: `4a1a20f9d7728d4a9975f67d0e6f9af1e3238a61`; PR #25 remains Draft/open/unmerged.
+- `MacroEventRevision` already validates provider/event/revision identity, offset-aware scheduled/actual/revised timestamps, IANA timezone IDs, finite optional values and event status.
+- `SqliteMacroEventStore` already persists revision rows in the existing Economic SQLite schema v3, with a unique provider/event/revision key and bounded SQL paging.
+- `MacroEventIngestionService` validates and persists canonical revisions; `AppCompositionRoot` owns the store/service and currently exposes low-level persist/query methods.
+- Existing UI contains Market Explorer and Economic Data Explorer workflows only. No Macro Calendar page, application read model, event-centric latest-revision selection or calendar interaction tests exist.
+- Current storage query returns revision rows. Paging those rows can split revisions of one logical event across pages; the application must present one effective revision per event, not duplicate calendar entries.
+- Existing 3D persistence/migration tests cover v2→v3 preservation and revision coexistence. No new schema migration is justified by the audited 3E requirement.
+
+### Objective
+Complete Batch 3's macro-calendar vertical slice: expose persisted canonical macro events through an application-owned, deterministic read model and a read-only Macro Calendar UI. This closes the gap between the 3D event persistence foundation and a usable macro research workflow.
+
+### Included scope
+1. **Application query contract**
+   - Add a typed `MacroCalendarQuery` / request specification and calendar event read model under `src/application`.
+   - Validate required UTC date bounds, optional provider/geography/event-type/status filters, page size/offset and optional as-of timestamp.
+   - Return one effective revision per stable (provider ID, event ID) identity.
+   - Select the latest revision not later than the requested as-of timestamp; default to the latest known revision. Resolve equal revision timestamps deterministically using revision ID.
+   - Apply the scheduled-time window and filters to the effective revision, then sort by scheduled UTC, provider ID and event ID before bounded pagination. Do not page raw revision rows before collapsing identity.
+   - Preserve revision ID/time, source URL, status, timezone ID and actual/previous/forecast values in the read model.
+
+2. **Composition boundary**
+   - Register the query in `AppCompositionRoot` using the existing Economic SQLite event store.
+   - Expose an application query accessor; UI must not access the SQLite store or core persistence classes directly.
+   - Preserve independent Market/Economic degraded-mode behavior and return explicit unavailable/database errors.
+
+3. **Read-only Macro Calendar UI**
+   - Add a dedicated Macro Calendar tab/page to the existing Qt shell.
+   - Provide bounded date-range navigation and useful provider/geography/status filters supported by the query contract.
+   - Display event identity/name/type, geography, scheduled timestamp with explicit timezone, actual release time, actual/previous/forecast values and unit, status, and revision freshness.
+   - Support deterministic paging, loading/empty/error/unavailable states and safe display of missing values.
+   - Keep the workflow read-only. No event editing, live provider, credentials, network refresh, or fabricated demo events.
+
+4. **Documentation**
+   - Document application read flow, effective-revision/as-of semantics, timezone rendering, and the explicit absence of a live calendar provider.
+   - Update the architecture and user-facing development documentation where appropriate.
+
+### Exclusions
+- No new live calendar provider or provider API calls. Any future provider requires a separate terms, attribution, rate-limit, authentication and redistribution review.
+- No new database, schema migration, microservice, worker, Python dependency, charting/technical indicator feature, portfolio feature or Batch 4 work.
+- No changes to 3A–3D accepted data contracts or destructive rewrites of existing event revisions.
+- No X230 manual verification before the post-Batch-6 release-candidate stage.
+
+### Acceptance criteria
+- [ ] Application query validates malformed/reversed bounds, invalid filters, invalid page sizes/offsets and invalid as-of timestamps before storage access.
+- [ ] Exactly one effective revision is returned per provider/event identity; older revisions never create duplicate calendar rows.
+- [ ] As-of selection is deterministic, including equal revision timestamps, and later revisions are excluded from historical as-of queries.
+- [ ] Scheduled-window filtering uses the selected effective revision; UTC ordering and pagination remain stable across page boundaries.
+- [ ] Missing numeric values remain missing (not zero); status, source, revision metadata and IANA timezone survive the read model.
+- [ ] Composition-root integration proves persistence → application query → effective event result using a temporary Economic SQLite database.
+- [ ] Qt UI tests cover initial state, filters, date-range validation, paging, empty results, unavailable module and query errors; UI is read-only and does not depend on live providers.
+- [ ] Regression suite confirms 3A–3D provider normalization, vintage/revision storage, BLS limits/attribution, economic migration and macro-event migration behavior remain intact.
+- [ ] Unit, SQLite integration, composition-root integration and UI regression tests pass; no production database or live external API is used.
+- [ ] Architecture documentation and all five OQT Notion pages are updated.
+- [ ] Exact-head GitHub Push and PR workflows both pass Configure, Build and Run tests; final changed-file audit remains within Batch 3 scope.
+- [ ] PR #25 remains Draft/open/unmerged unless explicit merge approval is later given.
+
+### Required test matrix
+- **Unit:** query specification validation; effective-revision reducer; as-of cutoff; deterministic tie-break; filter semantics; missing values; timezone presentation; stable ordering.
+- **SQLite integration:** multiple revisions for one event; several providers/events; same-time revisions; revisions that move scheduled time; page boundaries; empty and bounded result sets; database/query failure handling.
+- **Composition integration:** temporary DB initialization; persist revisions; query through application accessor; economic module unavailable while market module remains available.
+- **Qt/UI regression:** calendar page construction; date/provider/status/geography filter changes; refresh/reload; next/previous page; empty/error/unavailable states; no write controls.
+- **Full regression:** run the complete CTest suite on CI, including all previously accepted 3A–3D tests.
+
+### Implementation boundary
+Batch 3E starts only after this source audit and scope are recorded. Implementation must remain a cohesive application/read-model/UI slice on the existing feature branch. Do not begin Batch 4 until Batch 3E acceptance and the Batch 3 global exit criteria are met.
