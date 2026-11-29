@@ -4,7 +4,9 @@
 namespace oqt::services {
 MarketDataRefreshService::MarketDataRefreshService(
     oqt::application::MarketDataProviderPort& provider, MarketDataIngestionService& ingestion,
-    QObject* parent) : QObject(parent), m_provider(provider), m_ingestion(ingestion) {}
+    QObject* parent) : QObject(parent), m_provider(provider), m_ingestion(ingestion) {
+    qRegisterMetaType<oqt::application::MarketDataFetchResult>();
+}
 MarketDataRefreshService::~MarketDataRefreshService() { cancel(); }
 bool MarketDataRefreshService::isBusy() const {
     return !m_activeRequestId.isEmpty() || m_provider.isBusy();

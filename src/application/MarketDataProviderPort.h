@@ -3,6 +3,7 @@
 #include "core/data/MarketData.h"
 
 #include <QDateTime>
+#include <QMetaType>
 #include <QString>
 #include <QStringList>
 
@@ -85,3 +86,6 @@ public:
 };
 
 } // namespace oqt::application
+
+Q_DECLARE_METATYPE(oqt::application::HistoricalMarketDataRequest)
+Q_DECLARE_METATYPE(oqt::application::MarketDataFetchResult)
