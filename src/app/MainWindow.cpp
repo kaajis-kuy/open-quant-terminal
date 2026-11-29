@@ -822,7 +822,8 @@ void MainWindow::loadMacroCalendarPage(qint64 offset) {
     m_macroCalendarPageLabel->setText(
         QStringLiteral("Page %1").arg(m_macroCalendarOffset / qMax<qsizetype>(1, page->pageSize) + 1));
 }
-\nvoid MainWindow::loadCatalogSelectors() {
+
+void MainWindow::loadCatalogSelectors() {
     loadMarketCatalogPage(0);
     loadEconomicCatalogPage(0);
 }
