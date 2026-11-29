@@ -31,7 +31,6 @@ add_executable(open-quant-terminal
     src/app/MainWindow.h
     src/core/data/CanonicalData.cpp
     src/core/data/CanonicalData.h
-    src/core/data/CanonicalInstrument.cpp
     src/core/data/CanonicalInstrument.h
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
@@ -188,8 +187,7 @@ if(OQT_BUILD_TESTS)
         src/core/data/MarketData.h
         src/core/data/CanonicalData.cpp
         src/core/data/CanonicalData.h
-        src/core/data/CanonicalInstrument.cpp
-        src/core/data/CanonicalInstrument.h
+            src/core/data/CanonicalInstrument.h
     )
 
     target_link_libraries(tst_sqlite_market_data_store
@@ -750,8 +748,7 @@ if(OQT_BUILD_TESTS)
         src/core/storage/ExplorerSqlQueryBuilder.cpp
         src/core/storage/ExplorerSqlQueryBuilder.h
         src/core/storage/SqliteMarketDataStore.h
-        src/core/data/CanonicalInstrument.cpp
-        src/core/data/CanonicalInstrument.h
+            src/core/data/CanonicalInstrument.h
         src/core/data/CanonicalData.cpp
         src/core/data/CanonicalData.h
         src/core/data/MarketData.cpp
