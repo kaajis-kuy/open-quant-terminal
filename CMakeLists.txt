@@ -648,6 +648,19 @@ if(OQT_BUILD_TESTS)
     )
     add_test(NAME tst_app_composition_root COMMAND tst_app_composition_root)
 
+    add_executable(tst_explorer_query_specification
+        tests/tst_explorer_query_specification.cpp
+        src/application/ExplorerQuerySpecification.h
+    )
+    target_link_libraries(tst_explorer_query_specification
+        PRIVATE Qt6::Test Qt6::Core
+    )
+    target_include_directories(tst_explorer_query_specification
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(NAME tst_explorer_query_specification
+             COMMAND tst_explorer_query_specification)
+
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
