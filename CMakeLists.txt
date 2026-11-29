@@ -714,6 +714,12 @@ if(OQT_BUILD_TESTS)
         tests/tst_app_composition_root.cpp
         src/app/AppCompositionRoot.cpp
         src/app/AppCompositionRoot.h
+        src/core/data/MacroEvent.cpp
+        src/core/data/MacroEvent.h
+        src/core/storage/SqliteMacroEventStore.cpp
+        src/core/storage/SqliteMacroEventStore.h
+        src/core/services/MacroEventIngestionService.cpp
+        src/core/services/MacroEventIngestionService.h
         src/application/RefreshTaskController.h
         src/core/services/FredEconomicRefreshService.cpp
         src/core/services/FredEconomicRefreshService.h
