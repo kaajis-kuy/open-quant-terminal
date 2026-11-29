@@ -262,8 +262,12 @@ bool AppCompositionRoot::refreshEconomicData(
     neutral.maxPages = maxPages;
     request.apiKey.clear(); // Credentials are resolved only inside FredEconomicDataProvider.
     const bool started = m_fredRefresh->refresh(std::move(neutral));
-    if (!started && errorMessage)
-        *errorMessage = QStringLiteral("FRED refresh could not be started; check configuration, request validity or busy state");
+    if (!started && errorMessage) {
+        const QString providerError = m_fredEconomicProvider->lastError();
+        *errorMessage = providerError.isEmpty()
+            ? QStringLiteral("FRED refresh could not be started")
+            : providerError;
+    }
     else if (errorMessage)
         errorMessage->clear();
     return started;
