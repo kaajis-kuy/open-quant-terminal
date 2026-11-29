@@ -1,4 +1,5 @@
 #include "app/MainWindow.h"
+#include "app/ExplorerFilterPanel.h"
 
 #include "application/DataExplorerQueries.h"
 #include "application/CatalogQueries.h"
@@ -357,6 +358,13 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     marketInputs->addWidget(marketLoad);
     marketInputs->addWidget(m_marketRefreshButton);
     marketLayout->addLayout(marketInputs);
+    m_marketFilterPanel = new oqt::app::ExplorerFilterPanel(
+        oqt::application::ExplorerDomain::Market, QStringLiteral("market"), marketPage);
+    marketLayout->addWidget(m_marketFilterPanel);
+    QObject::connect(m_marketFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
+        m_marketTableOffset = 0;
+        loadMarketTablePage(0);
+    });
     m_marketSummary = new QLabel(
         m_marketQuery ? QStringLiteral("Enter the provider, instrument ID and interval for a stored series.")
                       : QStringLiteral("Market data module is unavailable."),
@@ -476,6 +484,13 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     economicInputs->addWidget(economicLoad);
     economicInputs->addWidget(m_economicRefreshButton);
     economicLayout->addLayout(economicInputs);
+    m_economicFilterPanel = new oqt::app::ExplorerFilterPanel(
+        oqt::application::ExplorerDomain::Economic, QStringLiteral("economic"), economicPage);
+    economicLayout->addWidget(m_economicFilterPanel);
+    QObject::connect(m_economicFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
+        m_economicTableOffset = 0;
+        loadEconomicTablePage(0);
+    });
     m_economicSummary = new QLabel(
         m_economicQuery ? QStringLiteral("Enter the provider and dataset ID for a stored economic dataset.")
                         : QStringLiteral("Economic data module is unavailable."),
@@ -749,9 +764,10 @@ void MainWindow::loadEconomicDataset() {
 void MainWindow::loadMarketTablePage(qint64 offset) {
     if (!m_marketQuery) return;
     QString error;
+    const auto specification = m_marketFilterPanel->specification(kExplorerPageSize, offset);
     const auto result = m_marketQuery->execute(
         m_marketProvider->text(), m_marketInstrument->text(),
-        m_marketInterval->text(), &error, kExplorerPageSize, offset);
+        m_marketInterval->text(), specification, &error);
     m_marketTable->setRowCount(0);
     if (!result) {
         m_marketChart->clearData();
@@ -801,9 +817,10 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
 void MainWindow::loadEconomicTablePage(qint64 offset) {
     if (!m_economicQuery) return;
     QString error;
+    const auto specification = m_economicFilterPanel->specification(kExplorerPageSize, offset);
     const auto result = m_economicQuery->execute(
         m_economicProvider->text(), m_economicDataset->text(),
-        &error, kExplorerPageSize, offset);
+        specification, &error);
     m_economicTable->setRowCount(0);
     if (!result) {
         m_economicChart->clearData();
