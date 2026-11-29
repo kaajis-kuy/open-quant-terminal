@@ -1,5 +1,6 @@
 #include "app/AppCompositionRoot.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -28,12 +29,14 @@ bool ensureParentDirectory(const QString& databasePath, QString* errorMessage) {
 } // namespace
 
 void AppCompositionRoot::reset() {
+    m_providerCatalog = {};
     m_marketInstrumentCatalogQuery.reset();
     m_economicDatasetCatalogQuery.reset();
     m_marketExplorerQuery.reset();
     m_economicDataExplorerQuery.reset();
     m_fredRefresh.reset();
-    m_yahooRefresh.reset();
+    m_marketRefresh.reset();
+    m_yahooProvider.reset();
     m_fredPipeline.reset();
     m_yahooPipeline.reset();
     m_economicIngestion.reset();
@@ -90,11 +93,46 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
         if (m_marketStore->open(&marketError)) {
             m_marketIngestion = std::make_unique<services::MarketDataIngestionService>(*m_marketStore);
             m_yahooPipeline = std::make_unique<providers::YahooPipeline>();
-            m_yahooRefresh = std::make_unique<services::YahooMarketDataRefreshService>(
-                *m_yahooPipeline, *m_marketIngestion);
-            connect(m_yahooRefresh.get(),
-                    &services::YahooMarketDataRefreshService::finished,
-                    this, &application::RefreshTaskController::marketRefreshFinished);
+            m_yahooProvider = std::make_unique<providers::YahooMarketDataProvider>(*m_yahooPipeline);
+            m_marketRefresh = std::make_unique<services::MarketDataRefreshService>(
+                *m_yahooProvider, *m_marketIngestion);
+            application::ProviderDescriptor yahoo;
+            yahoo.providerId = QStringLiteral("yahoo_finance");
+            yahoo.displayName = QStringLiteral("Yahoo Finance");
+            yahoo.attribution = QStringLiteral("Yahoo Finance");
+            yahoo.termsUrl = QStringLiteral("https://legal.yahoo.com/");
+            yahoo.availability = application::ProviderAvailability::Enabled;
+            yahoo.capabilities.operations = {QStringLiteral("historical_ohlcv")};
+            yahoo.capabilities.assetClasses = {
+                QStringLiteral("equity"), QStringLiteral("etf"), QStringLiteral("index")};
+            yahoo.capabilities.intervals = {
+                QStringLiteral("1d"), QStringLiteral("1wk"), QStringLiteral("1mo")};
+            yahoo.capabilities.supportsHistoricalRanges = true;
+            QString catalogError;
+            m_providerCatalog.registerProvider(std::move(yahoo), &catalogError);
+            connect(m_marketRefresh.get(), &services::MarketDataRefreshService::finished,
+                    this, [this](const QString& requestId, bool persisted,
+                                 const QString& errorMessage,
+                                 const application::MarketDataFetchResult& fetched) {
+                oqt::providers::AdapterResult adapted;
+                adapted.responseStatus = fetched.status == application::MarketDataFetchStatus::Partial
+                    ? providers::ResponseStatus::Partial
+                    : fetched.status == application::MarketDataFetchStatus::Empty
+                        ? providers::ResponseStatus::Empty
+                        : (fetched.status == application::MarketDataFetchStatus::Failed
+                           || fetched.status == application::MarketDataFetchStatus::Cancelled)
+                            ? providers::ResponseStatus::Failed : providers::ResponseStatus::Ok;
+                adapted.marketSeries = fetched.series;
+                adapted.errors = fetched.errors;
+                adapted.errors.append(fetched.warnings);
+                adapted.rawResult.providerId = QStringLiteral("yahoo_finance");
+                adapted.rawResult.operationId = QStringLiteral("historical_ohlcv");
+                adapted.rawResult.requestId = requestId;
+                adapted.rawResult.responseSchemaVersion = QStringLiteral("1.0");
+                adapted.rawResult.fetchedAt = QDateTime::currentDateTimeUtc();
+                adapted.rawResult.errorMessage = errorMessage;
+                emit marketRefreshFinished(requestId, persisted, errorMessage, adapted);
+            });
             m_marketExplorerQuery = std::make_unique<application::MarketExplorerQuery>(
                 [store = m_marketStore.get()](const QString& providerId,
                                               const QString& instrumentId,
@@ -204,12 +242,15 @@ bool AppCompositionRoot::refreshEconomicData(
 bool AppCompositionRoot::startMarketRefresh(
     const QString& providerSymbol, const QString& canonicalInstrumentId,
     const QString& interval, const QString& requestId) {
-    if (!m_marketStatus.available || !m_yahooRefresh) return false;
-    providers::YahooChartRequest request;
-    request.symbol = providerSymbol.trimmed();
+    if (!m_marketStatus.available || !m_marketRefresh || !m_yahooProvider) return false;
+    application::HistoricalMarketDataRequest request;
+    request.providerId = m_yahooProvider->providerId();
+    request.providerSymbol = providerSymbol.trimmed();
+    request.instrumentId = canonicalInstrumentId.trimmed();
     request.interval = interval.trimmed();
+    request.requestId = requestId.trimmed();
     request.range = QStringLiteral("1y");
-    return m_yahooRefresh->refresh(request, canonicalInstrumentId, requestId);
+    return m_marketRefresh->refresh(std::move(request));
 }
 
 bool AppCompositionRoot::startEconomicRefresh(
@@ -220,11 +261,14 @@ bool AppCompositionRoot::startEconomicRefresh(
     return refreshEconomicData(std::move(request), datasetId, requestId, errorMessage);
 }
 
-void AppCompositionRoot::cancelMarketRefresh() { if (m_yahooRefresh) m_yahooRefresh->cancel(); }
+void AppCompositionRoot::cancelMarketRefresh() { if (m_marketRefresh) m_marketRefresh->cancel(); }
 void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); }
 
-services::YahooMarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
-    return m_yahooRefresh.get();
+services::MarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
+    return m_marketRefresh.get();
+}
+const application::ProviderCatalog& AppCompositionRoot::providerCatalog() const {
+    return m_providerCatalog;
 }
 services::FredEconomicRefreshService* AppCompositionRoot::economicRefreshService() {
     return m_fredRefresh.get();

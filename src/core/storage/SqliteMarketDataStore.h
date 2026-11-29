@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/data/MarketData.h"
+#include "core/data/CanonicalInstrument.h"
+#include "application/InstrumentRepository.h"
 #include "core/data/CatalogData.h"
 #include "application/ExplorerQuerySpecification.h"
 
@@ -28,7 +30,7 @@ struct CanonicalMarketSeriesPage {
 
 // Small SQLite persistence boundary for canonical OHLCV series.
 // A save replaces one complete series atomically; it never merges candles.
-class SqliteMarketDataStore final {
+class SqliteMarketDataStore final : public oqt::application::InstrumentRepository {
 public:
     explicit SqliteMarketDataStore(QString databasePath);
     ~SqliteMarketDataStore();
@@ -43,6 +45,13 @@ public:
     // Creates a consistent, compact SQLite snapshot at a new destination path.
     [[nodiscard]] bool backupTo(const QString& destinationPath,
                                  QString* errorMessage = nullptr) const;
+    [[nodiscard]] bool saveInstrument(const oqt::data::CanonicalInstrument& instrument,
+                                      QString* errorMessage = nullptr) override;
+    [[nodiscard]] std::optional<oqt::data::CanonicalInstrument> loadInstrument(
+        const QString& instrumentId, QString* errorMessage = nullptr) const override;
+    [[nodiscard]] std::optional<oqt::data::CanonicalInstrument> resolveProviderIdentifier(
+        const oqt::data::ProviderInstrumentIdentifier& identifier,
+        QString* errorMessage = nullptr) const override;
     [[nodiscard]] bool saveSeries(const oqt::data::CanonicalMarketSeries& series,
                                   QString* errorMessage = nullptr);
     // Inserts or updates supplied candles without deleting older stored bars.

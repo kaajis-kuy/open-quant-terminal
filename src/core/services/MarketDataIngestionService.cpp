@@ -53,4 +53,27 @@ bool MarketDataIngestionService::persist(
     return true;
 }
 
+bool MarketDataIngestionService::persist(
+    const oqt::data::CanonicalMarketSeries& series, MarketDataWriteMode mode,
+    QString* errorMessage) {
+    const auto fail = [errorMessage](const QString& message) {
+        if (errorMessage) *errorMessage = message;
+        return false;
+    };
+    if (!m_store.isOpen()) return fail(QStringLiteral("Market data store is not open"));
+    const QStringList errors = series.validate();
+    if (!errors.isEmpty()) return fail(errors.join(QStringLiteral("; ")));
+    QString storageError;
+    bool saved = false;
+    switch (mode) {
+    case MarketDataWriteMode::Replace: saved = m_store.saveSeries(series, &storageError); break;
+    case MarketDataWriteMode::Upsert: saved = m_store.upsertSeries(series, &storageError); break;
+    default: return fail(QStringLiteral("Unsupported market data write mode"));
+    }
+    if (!saved) return fail(storageError.isEmpty()
+        ? QStringLiteral("Failed to persist canonical market series") : storageError);
+    if (errorMessage) errorMessage->clear();
+    return true;
+}
+
 } // namespace oqt::services
