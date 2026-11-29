@@ -19,6 +19,10 @@ bool FredEconomicDataProvider::isBusy() const {
     return !m_activeRequestId.isEmpty() || m_pipeline.isBusy();
 }
 
+QString FredEconomicDataProvider::lastError() const {
+    return m_lastError;
+}
+
 bool FredEconomicDataProvider::discoverDatasets(
     const oqt::application::EconomicDatasetDiscoveryRequest& request,
     DiscoveryCompletion completion) {
@@ -32,14 +36,34 @@ bool FredEconomicDataProvider::discoverDatasets(
 bool FredEconomicDataProvider::fetchObservations(
     const oqt::application::EconomicObservationFetchRequest& request,
     FetchCompletion completion) {
-    if (isBusy() || !completion || !request.validate().isEmpty()
-        || request.providerId.trimmed() != providerId()
-        || !m_apiKeyProvider) {
+    m_lastError.clear();
+    if (isBusy()) {
+        m_lastError = QStringLiteral("FRED provider is busy");
+        return false;
+    }
+    if (!completion) {
+        m_lastError = QStringLiteral("FRED fetch completion callback is required");
+        return false;
+    }
+    const QStringList validationErrors = request.validate();
+    if (!validationErrors.isEmpty()) {
+        m_lastError = validationErrors.join(QStringLiteral("; "));
+        return false;
+    }
+    if (request.providerId.trimmed() != providerId()) {
+        m_lastError = QStringLiteral("Economic request provider does not match FRED");
+        return false;
+    }
+    if (!m_apiKeyProvider) {
+        m_lastError = QStringLiteral("FRED API key provider is not configured");
         return false;
     }
 
     const QString apiKey = m_apiKeyProvider().trimmed();
-    if (apiKey.isEmpty()) return false;
+    if (apiKey.isEmpty()) {
+        m_lastError = QStringLiteral("Missing FRED API key; configure OQT_FRED_API_KEY");
+        return false;
+    }
 
     FredObservationRequest fredRequest;
     fredRequest.apiKey = apiKey;
@@ -66,6 +90,7 @@ bool FredEconomicDataProvider::fetchObservations(
                                       request.requestId, request.maxPages)) {
         m_activeRequestId.clear();
         m_fetchCompletion = {};
+        m_lastError = QStringLiteral("FRED observation request could not be started");
         return false;
     }
     return true;
