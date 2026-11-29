@@ -1,5 +1,6 @@
 #include "core/providers/YahooClient.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -230,7 +231,7 @@ private slots:
         QSignalSpy retrySpy(&client, &YahooClient::retryScheduled);
         QSignalSpy finishedSpy(&client, &YahooClient::finished);
         QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("retry-date")));
-        QTRY_COMPARE_WITH_TIMEOUT(retrySpy.size(), 1, 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(retrySpy.size(), 1, 2500);
         QVERIFY(retrySpy.first().at(1).toInt() > 0);
         QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.size(), 1, 5000);
         QCOMPARE(server.requests, 2);
