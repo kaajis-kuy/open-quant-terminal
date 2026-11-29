@@ -21,7 +21,7 @@
 ## API limits and terms
 - API v1 limits: 25 queries/day, 25 series/query, 10 years/query, 50 requests/10 seconds.
 - The adapter requests one series per call, enforces a persisted local rolling 24-hour budget of 25 calls, and does not retry HTTP failures or 429 responses.
-- BLS asks users to cite the retrieval date and include its required disclaimer. Do not use the BLS logo or imply endorsement.
+- BLS asks users to cite the retrieval date and include this exact disclaimer: “BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.” Do not use the BLS logo or imply endorsement.
 - BLS published materials are generally public domain, subject to the stated exceptions and third-party source terms. This curated BLS series is sourced directly from BLS.
 
 ## Official references

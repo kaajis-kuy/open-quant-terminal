@@ -109,10 +109,11 @@ AdapterResult BlsAdapter::normalize(
     dataset.datasetId = context.datasetId;
     dataset.schemaVersion = QStringLiteral("1.0");
     dataset.provenance.sourceUrl = QStringLiteral("https://data.bls.gov/timeseries/LNS14000000");
-    dataset.provenance.attributionId = QStringLiteral(
-        "U.S. Bureau of Labor Statistics (BLS); cite retrieval date. "
-        "BLS.gov cannot vouch for data or analyses derived after retrieval.");
     dataset.provenance.retrievedAt = QDateTime::currentDateTimeUtc();
+    dataset.provenance.attributionId = QStringLiteral(
+        "U.S. Bureau of Labor Statistics (BLS); retrieved %1. "
+        "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.")
+        .arg(dataset.provenance.retrievedAt.date().toString(Qt::ISODate));
 
     const QJsonArray rows = seriesObject.value(QStringLiteral("data")).toArray();
     const QDate requestedStart = QDate::fromString(

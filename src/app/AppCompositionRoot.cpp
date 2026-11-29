@@ -186,7 +186,7 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
             bls.providerId = QStringLiteral("bls");
             bls.displayName = QStringLiteral("U.S. Bureau of Labor Statistics");
             bls.attribution = QStringLiteral(
-                "U.S. Bureau of Labor Statistics; cite retrieval date and include the BLS data disclaimer");
+                "U.S. Bureau of Labor Statistics; retrieved date and the required BLS disclaimer are preserved in provenance");
             bls.termsUrl = QStringLiteral("https://www.bls.gov/developers/termsOfService.htm");
             bls.authentication = application::EconomicProviderAuthentication::None;
             bls.availability = application::EconomicProviderAvailability::Enabled;
