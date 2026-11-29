@@ -43,7 +43,10 @@ struct MacroCalendarQuerySpecification {
         }
         if (pageSize < 1 || pageSize > 500)
             errors << QStringLiteral("calendar page size must be between 1 and 500");
-        if (offset < 0 || offset > std::numeric_limits<qint64>::max() - pageSize - 1)
+        if (offset < 0)
+            errors << QStringLiteral("calendar offset is invalid");
+        else if (pageSize >= 1 && pageSize <= 500
+                 && offset > std::numeric_limits<qint64>::max() - pageSize - 1)
             errors << QStringLiteral("calendar offset is invalid");
         return errors;
     }

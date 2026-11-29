@@ -134,6 +134,52 @@ private slots:
         QCOMPARE(all->events.size(), qsizetype(2));
         QCOMPARE(all->events.at(0).revisionId, QStringLiteral("r2"));
     }
+    void calendarQueryCollapsesRevisionsBeforeFilteringAndPaging() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("calendar.sqlite"));
+        QString error;
+        SqliteCanonicalDatasetStore schema(path);
+        QVERIFY2(schema.open(&error), qPrintable(error));
+        SqliteMacroEventStore store(path);
+        QVERIFY2(store.open(&error), qPrintable(error));
+
+        auto oldRevision = fixture(QStringLiteral("r1"), 3.2);
+        auto latestRevision = fixture(QStringLiteral("r2"), 3.3);
+        latestRevision.revisedAt = QDateTime::fromString(
+            QStringLiteral("2026-11-30T12:00:00Z"), Qt::ISODate);
+        latestRevision.geography = QStringLiteral("CA");
+        latestRevision.scheduledAt = QDateTime::fromString(
+            QStringLiteral("2026-12-12T08:30:00-05:00"), Qt::ISODate);
+        QVERIFY2(store.upsertRevision(oldRevision, &error), qPrintable(error));
+        QVERIFY2(store.upsertRevision(latestRevision, &error), qPrintable(error));
+
+        MacroEventQuery query;
+        query.fromUtc = QDateTime::fromString(
+            QStringLiteral("2026-12-01T00:00:00Z"), Qt::ISODate);
+        query.toUtc = QDateTime::fromString(
+            QStringLiteral("2026-12-31T23:59:59Z"), Qt::ISODate);
+        query.geography = QStringLiteral("CA");
+        query.pageSize = 1;
+        auto latest = store.queryLatestEvents(query, &error);
+        QVERIFY2(latest.has_value(), qPrintable(error));
+        QCOMPARE(latest->events.size(), qsizetype(1));
+        QCOMPARE(latest->events.first().revisionId, QStringLiteral("r2"));
+        QVERIFY(!latest->hasMore);
+
+        query.geography = QStringLiteral("US");
+        auto oldFilter = store.queryLatestEvents(query, &error);
+        QVERIFY2(oldFilter.has_value(), qPrintable(error));
+        QVERIFY(oldFilter->events.isEmpty());
+
+        query.asOfUtc = QDateTime::fromString(
+            QStringLiteral("2026-11-29T18:00:00Z"), Qt::ISODate);
+        auto historical = store.queryLatestEvents(query, &error);
+        QVERIFY2(historical.has_value(), qPrintable(error));
+        QCOMPARE(historical->events.size(), qsizetype(1));
+        QCOMPARE(historical->events.first().revisionId, QStringLiteral("r1"));
+    }
+
 };
 
 QTEST_GUILESS_MAIN(MacroEventStoreTest)

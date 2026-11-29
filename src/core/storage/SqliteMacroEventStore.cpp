@@ -134,4 +134,96 @@ std::optional<oqt::data::MacroEventPage> SqliteMacroEventStore::query(
     return page;
 }
 
+
+std::optional<oqt::data::MacroEventPage> SqliteMacroEventStore::queryLatestEvents(
+    const oqt::data::MacroEventQuery& specification, QString* errorMessage) const {
+    if (!m_database.isValid() || !m_database.isOpen()) {
+        setError(errorMessage, QStringLiteral("macro event store is not open"));
+        return std::nullopt;
+    }
+    const auto errors = specification.validate();
+    if (!errors.isEmpty()) {
+        setError(errorMessage, errors.join(QStringLiteral("; ")));
+        return std::nullopt;
+    }
+
+    QSqlQuery query(m_database);
+    const QString sql = QStringLiteral(
+        "WITH ranked_events AS ("
+        " SELECT provider_id,event_id,revision_id,source_url,event_type,geography,"
+        " scheduled_at_utc,timezone_id,actual_release_at_utc,actual_value,previous_value,"
+        " forecast_value,unit,status,revised_at_utc,"
+        " ROW_NUMBER() OVER (PARTITION BY provider_id,event_id"
+        " ORDER BY revised_at_utc DESC,revision_id DESC) AS revision_rank"
+        " FROM macro_event_revisions"
+        " WHERE (? = '' OR provider_id = ?)"
+        " AND (? = '' OR revised_at_utc <= ?)"
+        ")"
+        " SELECT provider_id,event_id,revision_id,source_url,event_type,geography,"
+        " scheduled_at_utc,timezone_id,actual_release_at_utc,actual_value,previous_value,"
+        " forecast_value,unit,status,revised_at_utc"
+        " FROM ranked_events WHERE revision_rank=1"
+        " AND scheduled_at_utc>=? AND scheduled_at_utc<=?"
+        " AND (? = '' OR geography = ?)"
+        " AND (? = '' OR event_type = ?)"
+        " AND (? < 0 OR status = ?)"
+        " ORDER BY scheduled_at_utc ASC,provider_id ASC,event_id ASC"
+        " LIMIT ? OFFSET ?");
+    if (!query.prepare(sql)) {
+        setError(errorMessage, query.lastError().text());
+        return std::nullopt;
+    }
+    const QString provider = specification.providerId.trimmed();
+    const QString geography = specification.geography.trimmed();
+    const QString eventType = specification.eventType.trimmed();
+    const QString asOf = specification.asOfUtc.has_value()
+        ? isoUtc(*specification.asOfUtc) : QString();
+    const int status = specification.status.has_value()
+        ? static_cast<int>(*specification.status) : -1;
+    query.addBindValue(provider); query.addBindValue(provider);
+    query.addBindValue(asOf); query.addBindValue(asOf);
+    query.addBindValue(isoUtc(specification.fromUtc));
+    query.addBindValue(isoUtc(specification.toUtc));
+    query.addBindValue(geography); query.addBindValue(geography);
+    query.addBindValue(eventType); query.addBindValue(eventType);
+    query.addBindValue(status); query.addBindValue(status);
+    query.addBindValue(specification.pageSize + 1);
+    query.addBindValue(specification.offset);
+    if (!query.exec()) {
+        setError(errorMessage, query.lastError().text());
+        return std::nullopt;
+    }
+
+    oqt::data::MacroEventPage page;
+    page.offset = specification.offset;
+    page.pageSize = specification.pageSize;
+    while (query.next()) {
+        if (page.events.size() == specification.pageSize) {
+            page.hasMore = true;
+            break;
+        }
+        oqt::data::MacroEventRevision event;
+        event.providerId = query.value(0).toString();
+        event.eventId = query.value(1).toString();
+        event.revisionId = query.value(2).toString();
+        event.sourceUrl = query.value(3).toString();
+        event.eventType = query.value(4).toString();
+        event.geography = query.value(5).toString();
+        event.scheduledAt = QDateTime::fromString(query.value(6).toString(), Qt::ISODateWithMs);
+        event.timeZoneId = query.value(7).toString();
+        const QString actualAt = query.value(8).toString();
+        if (!actualAt.isEmpty())
+            event.actualReleaseAt = QDateTime::fromString(actualAt, Qt::ISODateWithMs);
+        if (!query.value(9).isNull()) event.actualValue = query.value(9).toDouble();
+        if (!query.value(10).isNull()) event.previousValue = query.value(10).toDouble();
+        if (!query.value(11).isNull()) event.forecastValue = query.value(11).toDouble();
+        event.unit = query.value(12).toString();
+        event.status = static_cast<oqt::data::MacroEventStatus>(query.value(13).toInt());
+        event.revisedAt = QDateTime::fromString(query.value(14).toString(), Qt::ISODateWithMs);
+        page.events.append(std::move(event));
+    }
+    if (errorMessage) errorMessage->clear();
+    return page;
+}
+
 } // namespace oqt::storage
