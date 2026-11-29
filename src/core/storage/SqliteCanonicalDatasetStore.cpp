@@ -1,4 +1,5 @@
 #include "core/storage/SqliteCanonicalDatasetStore.h"
+#include "core/storage/ExplorerSqlQueryBuilder.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -438,6 +439,109 @@ std::optional<CanonicalDatasetPage> SqliteCanonicalDatasetStore::loadDatasetPage
                                    errorMessage, &hasMore);
     if (!dataset) return std::nullopt;
     return CanonicalDatasetPage{std::move(*dataset), hasMore, offset, pageSize};
+}
+
+std::optional<ExplorerEconomicQueryPage> SqliteCanonicalDatasetStore::queryDataset(
+    const QString& providerId, const QString& datasetId,
+    const oqt::application::ExplorerQuerySpecification& specification,
+    QString* errorMessage) const {
+    using oqt::application::ExplorerDomain;
+    if (!isOpen()) {
+        setError(errorMessage, QStringLiteral("database is not open"));
+        return std::nullopt;
+    }
+    if (specification.domain != ExplorerDomain::Economic) {
+        setError(errorMessage, QStringLiteral("Economic store requires an Economic query specification"));
+        return std::nullopt;
+    }
+    if (providerId.trimmed().isEmpty() || datasetId.trimmed().isEmpty()) {
+        setError(errorMessage, QStringLiteral("provider and dataset are required"));
+        return std::nullopt;
+    }
+
+    QString planError;
+    const auto plan = ExplorerSqlQueryBuilder::build(specification, &planError);
+    if (!plan) {
+        setError(errorMessage, planError);
+        return std::nullopt;
+    }
+
+    QSqlQuery exists(m_database);
+    exists.prepare(QStringLiteral(
+        "SELECT 1 FROM economic_datasets WHERE provider_id=? AND dataset_id=?"));
+    exists.addBindValue(providerId);
+    exists.addBindValue(datasetId);
+    if (!exists.exec()) {
+        setError(errorMessage, sqlError(exists));
+        return std::nullopt;
+    }
+    if (!exists.next()) {
+        if (errorMessage) errorMessage->clear();
+        return std::nullopt;
+    }
+    exists.finish();
+
+    QString sql = QStringLiteral(
+        "SELECT o.series_id,o.period,o.value,o.unit,o.frequency,o.geography,"
+        "o.seasonal_adjustment,o.measure_type,o.currency,o.base_currency,"
+        "o.quote_currency,o.scale_multiplier,o.denominator "
+        "FROM economic_observations o WHERE o.provider_id=? AND o.dataset_id=?");
+    if (!plan->whereClause.isEmpty())
+        sql += QStringLiteral(" AND ") + plan->whereClause.mid(QStringLiteral("WHERE ").size());
+    sql += QLatin1Char(' ') + plan->orderByClause + QStringLiteral(" LIMIT ? OFFSET ?");
+
+    QSqlQuery query(m_database);
+    if (!query.prepare(sql)) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    query.addBindValue(providerId);
+    query.addBindValue(datasetId);
+    for (const QVariant& value : plan->bindings) query.addBindValue(value);
+    query.addBindValue(plan->limit + 1);
+    query.addBindValue(plan->offset);
+    if (!query.exec()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+
+    ExplorerEconomicQueryPage page;
+    page.offset = plan->offset;
+    page.pageSize = static_cast<qsizetype>(plan->limit);
+    while (query.next()) {
+        oqt::data::CanonicalObservation item;
+        item.providerId = providerId;
+        item.datasetId = datasetId;
+        item.seriesId = query.value(0).toString();
+        item.period = QDate::fromString(query.value(1).toString(), Qt::ISODate);
+        if (!query.isNull(2)) item.value = query.value(2).toDouble();
+        item.unit = query.value(3).toString();
+        item.frequency = query.value(4).toString();
+        item.geography = query.value(5).toString();
+        item.seasonalAdjustment = query.value(6).toString();
+        item.measureType = query.value(7).toString();
+        item.currency = query.value(8).toString();
+        item.baseCurrency = query.value(9).toString();
+        item.quoteCurrency = query.value(10).toString();
+        item.scaleMultiplier = query.value(11).toDouble();
+        item.denominator = query.value(12).toString();
+        const QStringList errors = item.validate();
+        if (!errors.isEmpty()) {
+            setError(errorMessage, errors.join(QStringLiteral("; ")));
+            return std::nullopt;
+        }
+        page.observations.append(std::move(item));
+    }
+    if (query.lastError().isValid()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    if (page.observations.size() > page.pageSize) {
+        page.hasMore = true;
+        page.observations.removeLast();
+    }
+    if (errorMessage) errorMessage->clear();
+    return page;
 }
 
 std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadDatasetImpl(

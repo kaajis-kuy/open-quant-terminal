@@ -2,13 +2,22 @@
 
 #include "core/data/CanonicalData.h"
 #include "core/data/CatalogData.h"
+#include "application/ExplorerQuerySpecification.h"
 
 #include <QSqlDatabase>
 #include <QString>
 
 #include <optional>
+#include <QVector>
 
 namespace oqt::storage {
+
+struct ExplorerEconomicQueryPage {
+    QVector<oqt::data::CanonicalObservation> observations;
+    bool hasMore = false;
+    qint64 offset = 0;
+    qsizetype pageSize = 0;
+};
 
 struct CanonicalDatasetPage {
     oqt::data::CanonicalDataset dataset;
@@ -49,6 +58,12 @@ public:
     [[nodiscard]] std::optional<CanonicalDatasetPage> loadDatasetPage(
         const QString& providerId, const QString& datasetId,
         qsizetype pageSize, qint64 offset = 0, QString* errorMessage = nullptr) const;
+
+    // Executes typed filters/sorts against one persisted economic dataset.
+    [[nodiscard]] std::optional<ExplorerEconomicQueryPage> queryDataset(
+        const QString& providerId, const QString& datasetId,
+        const oqt::application::ExplorerQuerySpecification& specification,
+        QString* errorMessage = nullptr) const;
 
     // Lists locally persisted economic datasets; never contacts providers.
     [[nodiscard]] std::optional<oqt::data::EconomicDatasetCatalogPage> loadDatasetCatalog(
