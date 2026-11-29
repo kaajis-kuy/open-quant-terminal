@@ -320,6 +320,7 @@ void YahooClient::scheduleRetry(int httpStatus, const QString& errorMessage,
                  QStringLiteral("deadline_exceeded"));
         return;
     }
+    emit retryScheduled(m_requestId, delay);
     m_retryTimer.start(delay);
 }
 
