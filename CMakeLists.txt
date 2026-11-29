@@ -33,6 +33,8 @@ add_executable(open-quant-terminal
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
     src/core/storage/SqliteMarketDataStore.cpp
+    src/core/storage/ExplorerSqlQueryBuilder.cpp
+    src/core/storage/ExplorerSqlQueryBuilder.h
     src/core/storage/SqliteMarketDataStore.h
     src/core/services/MarketDataIngestionService.cpp
     src/core/services/MarketDataIngestionService.h
