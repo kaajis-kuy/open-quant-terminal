@@ -244,9 +244,11 @@ private slots:
         client.setRetryPolicy(policy);
         QSignalSpy spy(&client, &YahooClient::finished);
         QSignalSpy diagnosticsSpy(&client, &YahooClient::diagnosticsFinished);
+        QSignalSpy retrySpy(&client, &YahooClient::retryScheduled);
         QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("cancel-backoff")));
-        QTRY_COMPARE_WITH_TIMEOUT(server.requests, 1, 1000);
-        QTRY_VERIFY_WITH_TIMEOUT(client.isBusy(), 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(retrySpy.size(), 1, 1000);
+        QCOMPARE(retrySpy.first().at(0).toString(), QStringLiteral("cancel-backoff"));
+        QVERIFY(retrySpy.first().at(1).toInt() >= 1000);
         client.cancel();
         QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 1000);
         QCOMPARE(spy.first().at(3).toString(), QStringLiteral("Yahoo Finance request cancelled"));
