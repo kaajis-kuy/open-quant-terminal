@@ -197,6 +197,7 @@ private slots:
         QVERIFY(composition.economicDataExplorerQuery() != nullptr);
         QVERIFY(composition.marketInstrumentCatalogQuery() != nullptr);
         QVERIFY(composition.economicDatasetCatalogQuery() != nullptr);
+        QVERIFY(composition.macroCalendarQuery() != nullptr);
         const auto marketCatalog = composition.marketInstrumentCatalogQuery()->execute({}, 10, 0, &error);
         QVERIFY2(marketCatalog.has_value(), qPrintable(error));
         QVERIFY(marketCatalog->entries.isEmpty());
@@ -230,6 +231,13 @@ private slots:
         QVERIFY2(events.has_value(), qPrintable(error));
         QCOMPARE(events->events.size(), qsizetype(1));
         QCOMPARE(events->events.first().eventId, event.eventId);
+        oqt::application::MacroCalendarQuerySpecification calendarSpec;
+        calendarSpec.fromUtc = eventQuery.fromUtc;
+        calendarSpec.toUtc = eventQuery.toUtc;
+        const auto calendarPage = composition.macroCalendarQuery()->execute(calendarSpec, &error);
+        QVERIFY2(calendarPage.has_value(), qPrintable(error));
+        QCOMPARE(calendarPage->events.size(), qsizetype(1));
+        QCOMPARE(calendarPage->events.first().eventId, event.eventId);
     }
 
     void economicDatabaseFailureDoesNotDisableMarketModule() {

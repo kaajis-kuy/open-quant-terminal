@@ -117,6 +117,8 @@ if(OQT_BUILD_TESTS)
         src/app/MainWindow.cpp
         src/app/MainWindow.h
         src/application/DataExplorerQueries.h
+        src/application/MacroCalendarQuery.h
+        src/core/data/MacroEvent.h
         src/application/CatalogQueries.h
         src/application/RefreshTaskController.h
         src/core/data/CatalogData.h

@@ -3,9 +3,11 @@
 #include "application/CatalogQueries.h"
 #include "application/DataExplorerQueries.h"
 #include "application/RefreshTaskController.h"
+#include "application/MacroCalendarQuery.h"
 
 #include <QLabel>
 #include <QComboBox>
+#include <QDateEdit>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QProgressBar>
@@ -83,9 +85,13 @@ private slots:
         MainWindow window;
         const auto* tabs = window.findChild<QTabWidget*>("workspaceTabs");
         QVERIFY(tabs != nullptr);
-        QCOMPARE(tabs->count(), 2);
+        QCOMPARE(tabs->count(), 3);
         QCOMPARE(tabs->tabText(0), QString("Market Explorer"));
         QCOMPARE(tabs->tabText(1), QString("Economic Data Explorer"));
+        QCOMPARE(tabs->tabText(2), QString("Macro Calendar"));
+        QVERIFY(window.findChild<QTableWidget*>("macroCalendarTable") != nullptr);
+        QVERIFY(window.findChild<QPushButton*>("macroCalendarApplyButton") != nullptr);
+        QVERIFY(!window.findChild<QTableWidget*>("macroCalendarTable")->editTriggers());
         QVERIFY(window.findChild<QTableWidget*>("marketDataTable") != nullptr);
         QVERIFY(window.findChild<QTableWidget*>("economicDataTable") != nullptr);
         QVERIFY(window.findChild<QWidget*>("marketExplorerFilterPanel") != nullptr);
@@ -725,7 +731,56 @@ private slots:
         QCOMPARE(economic->selectionModel()->selectedRows().size(), 2);
     }
 
-    void window_starts_in_ready_state() {
+
+    void macroCalendarDisplaysEffectiveEventsThroughApplicationQuery() {
+        int calls = 0;
+        oqt::application::MacroCalendarQuery calendarQuery(
+            [&calls](const oqt::data::MacroEventQuery& request, QString*) 
+                -> std::optional<oqt::data::MacroEventPage> {
+                ++calls;
+                QCOMPARE(request.pageSize, qsizetype(100));
+                QCOMPARE(request.providerId, QStringLiteral("fixture"));
+                oqt::data::MacroEventPage page;
+                page.pageSize = request.pageSize;
+                page.offset = request.offset;
+                oqt::data::MacroEventRevision event;
+                event.providerId = QStringLiteral("fixture");
+                event.eventId = QStringLiteral("us.cpi.2026-12");
+                event.revisionId = QStringLiteral("r2");
+                event.eventType = QStringLiteral("inflation");
+                event.geography = QStringLiteral("US");
+                event.scheduledAt = QDateTime::fromString(
+                    QStringLiteral("2026-12-10T13:30:00Z"), Qt::ISODate);
+                event.timeZoneId = QStringLiteral("America/New_York");
+                event.forecastValue = 3.2;
+                event.previousValue = 3.1;
+                event.unit = QStringLiteral("percent");
+                event.status = oqt::data::MacroEventStatus::Scheduled;
+                event.revisedAt = QDateTime::fromString(
+                    QStringLiteral("2026-11-30T12:00:00Z"), Qt::ISODate);
+                page.events.append(event);
+                return page;
+            });
+        MainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr, &calendarQuery);
+        auto* table = window.findChild<QTableWidget*>("macroCalendarTable");
+        auto* provider = window.findChild<QLineEdit*>("macroCalendarProviderFilter");
+        auto* apply = window.findChild<QPushButton*>("macroCalendarApplyButton");
+        auto* summary = window.findChild<QLabel*>("macroCalendarSummary");
+        QVERIFY(table && provider && apply && summary);
+        QCOMPARE(calls, 1);
+        QCOMPARE(table->rowCount(), 1);
+        QCOMPARE(table->item(0, 1)->text(), QStringLiteral("fixture"));
+        QCOMPARE(table->item(0, 10)->text(), QStringLiteral("r2"));
+        QVERIFY(table->item(0, 3)->text().contains(QStringLiteral("America/New_York")));
+        QVERIFY(!table->editTriggers());
+        provider->setText(QStringLiteral("fixture"));
+        apply->click();
+        QCOMPARE(calls, 2);
+        QCOMPARE(table->rowCount(), 1);
+        QVERIFY(summary->text().contains(QStringLiteral("read-only")));
+        QVERIFY(window.findChild<QPushButton*>("macroCalendarPersistButton") == nullptr);
+    }
+\n    void window_starts_in_ready_state() {
         MainWindow window;
 
         QVERIFY(window.statusBar() != nullptr);
