@@ -411,6 +411,99 @@ private slots:
         QVERIFY(!marketOnly.findChild<QPushButton*>("refreshEconomicButton")->isEnabled());
     }
 
+    void explorerTablesPaginateIndependentlyWithBoundedQueries() {
+        QVector<qint64> marketOffsets;
+        QVector<qint64> economicOffsets;
+        QVector<qsizetype> marketPageSizes;
+        QVector<qsizetype> economicPageSizes;
+        oqt::application::MarketExplorerQuery marketQuery(
+            [&marketOffsets, &marketPageSizes](const QString& provider, const QString& instrument,
+                             const QString& interval, qsizetype pageSize, qint64 offset,
+                             QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
+                marketOffsets.append(offset);
+                marketPageSizes.append(pageSize);
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = provider;
+                series.instrumentId = instrument;
+                series.interval = interval;
+                oqt::data::CanonicalMarketBar bar;
+                bar.timestamp = QDateTime::fromString(QStringLiteral("2026-01-01T00:00:00Z"), Qt::ISODate);
+                bar.open = 1.0; bar.high = 2.0; bar.low = 0.5; bar.close = 1.5;
+                series.bars.append(bar);
+                return oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                    series, offset == 0, offset, pageSize};
+            });
+        oqt::application::EconomicDataExplorerQuery economicQuery(
+            [&economicOffsets, &economicPageSizes](const QString& provider, const QString& dataset,
+                              qsizetype pageSize, qint64 offset, QString*)
+                -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
+                economicOffsets.append(offset);
+                economicPageSizes.append(pageSize);
+                oqt::data::CanonicalDataset data;
+                data.providerId = provider;
+                data.datasetId = dataset;
+                oqt::data::CanonicalObservation observation;
+                observation.providerId = provider;
+                observation.datasetId = dataset;
+                observation.seriesId = dataset;
+                observation.period = QDate(2026, 1, 1);
+                observation.value = 1.0;
+                data.observations.append(observation);
+                return oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                    data, offset == 0, offset, pageSize};
+            });
+
+        MainWindow window(&marketQuery, &economicQuery);
+        auto* marketLoad = window.findChild<QPushButton*>("loadMarketSeriesButton");
+        auto* economicLoad = window.findChild<QPushButton*>("loadEconomicDatasetButton");
+        auto* marketNext = window.findChild<QPushButton*>("marketTableNextButton");
+        auto* marketPrevious = window.findChild<QPushButton*>("marketTablePreviousButton");
+        auto* economicNext = window.findChild<QPushButton*>("economicTableNextButton");
+        auto* economicPrevious = window.findChild<QPushButton*>("economicTablePreviousButton");
+        auto* marketTable = window.findChild<QTableWidget*>("marketDataTable");
+        auto* economicTable = window.findChild<QTableWidget*>("economicDataTable");
+        auto* marketLabel = window.findChild<QLabel*>("marketTablePageLabel");
+        auto* economicLabel = window.findChild<QLabel*>("economicTablePageLabel");
+        QVERIFY(marketLoad && economicLoad && marketNext && marketPrevious);
+        QVERIFY(economicNext && economicPrevious && marketTable && economicTable);
+        QVERIFY(marketLabel && economicLabel);
+
+        marketLoad->click();
+        economicLoad->click();
+        QCOMPARE(marketOffsets, QVector<qint64>{0});
+        QCOMPARE(economicOffsets, QVector<qint64>{0});
+        QCOMPARE(marketPageSizes, QVector<qsizetype>{200});
+        QCOMPARE(economicPageSizes, QVector<qsizetype>{200});
+        QCOMPARE(marketTable->rowCount(), 1);
+        QCOMPARE(economicTable->rowCount(), 1);
+        QCOMPARE(marketLabel->text(), QStringLiteral("Rows 1–1"));
+        QCOMPARE(economicLabel->text(), QStringLiteral("Rows 1–1"));
+        QVERIFY(!marketPrevious->isEnabled());
+        QVERIFY(marketNext->isEnabled());
+        QVERIFY(!economicPrevious->isEnabled());
+        QVERIFY(economicNext->isEnabled());
+
+        marketNext->click();
+        QCOMPARE(marketOffsets.last(), qint64(200));
+        QCOMPARE(economicOffsets.size(), 1);
+        QVERIFY(!marketNext->isEnabled());
+        QVERIFY(marketPrevious->isEnabled());
+        QCOMPARE(marketLabel->text(), QStringLiteral("Rows 201–201"));
+
+        economicNext->click();
+        QCOMPARE(economicOffsets.last(), qint64(200));
+        QVERIFY(!economicNext->isEnabled());
+        QVERIFY(economicPrevious->isEnabled());
+        QCOMPARE(economicLabel->text(), QStringLiteral("Rows 201–201"));
+
+        marketPrevious->click();
+        QCOMPARE(marketOffsets.last(), qint64(0));
+        QVERIFY(marketNext->isEnabled());
+        economicPrevious->click();
+        QCOMPARE(economicOffsets.last(), qint64(0));
+        QVERIFY(economicNext->isEnabled());
+    }
+
     void window_starts_in_ready_state() {
         MainWindow window;
 

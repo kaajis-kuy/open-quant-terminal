@@ -25,6 +25,8 @@ class OqtChartWidget;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
+    static constexpr qsizetype kExplorerPageSize = 200;
+
 public:
     explicit MainWindow(QWidget* parent = nullptr);
     MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
@@ -45,6 +47,8 @@ public:
 private:
     void loadMarketSeries();
     void loadEconomicDataset();
+    void loadMarketTablePage(qint64 offset);
+    void loadEconomicTablePage(qint64 offset);
     void loadCatalogSelectors();
     void loadMarketCatalogPage(qint64 offset);
     void loadEconomicCatalogPage(qint64 offset);
@@ -84,6 +88,11 @@ private:
     QLineEdit* m_marketInstrument = nullptr;
     QLineEdit* m_marketInterval = nullptr;
     QTableWidget* m_marketTable = nullptr;
+    QPushButton* m_marketTablePrevious = nullptr;
+    QPushButton* m_marketTableNext = nullptr;
+    QLabel* m_marketTablePageLabel = nullptr;
+    qint64 m_marketTableOffset = 0;
+    bool m_marketTableHasMore = false;
     QLabel* m_marketSummary = nullptr;
     OqtChartWidget* m_marketChart = nullptr;
 
@@ -96,6 +105,11 @@ private:
     QLineEdit* m_economicProvider = nullptr;
     QLineEdit* m_economicDataset = nullptr;
     QTableWidget* m_economicTable = nullptr;
+    QPushButton* m_economicTablePrevious = nullptr;
+    QPushButton* m_economicTableNext = nullptr;
+    QLabel* m_economicTablePageLabel = nullptr;
+    qint64 m_economicTableOffset = 0;
+    bool m_economicTableHasMore = false;
     QLabel* m_economicSummary = nullptr;
     OqtChartWidget* m_economicChart = nullptr;
 };
