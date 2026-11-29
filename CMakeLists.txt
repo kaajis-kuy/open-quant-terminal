@@ -42,6 +42,10 @@ add_executable(open-quant-terminal
     src/core/storage/ExplorerSqlQueryBuilder.h
     src/core/storage/SqliteMarketDataStore.h
     src/core/services/MarketDataIngestionService.cpp
+    src/core/services/MarketDataRefreshService.cpp
+    src/core/services/MarketDataRefreshService.h
+    src/core/providers/YahooMarketDataProvider.cpp
+    src/core/providers/YahooMarketDataProvider.h
     src/core/services/MarketDataIngestionService.h
     src/core/services/EconomicDataIngestionService.cpp
     src/core/services/EconomicDataIngestionService.h
@@ -645,8 +649,10 @@ if(OQT_BUILD_TESTS)
         src/application/RefreshTaskController.h
         src/core/services/FredEconomicRefreshService.cpp
         src/core/services/FredEconomicRefreshService.h
-        src/core/services/YahooMarketDataRefreshService.cpp
-        src/core/services/YahooMarketDataRefreshService.h
+        src/core/services/MarketDataRefreshService.cpp
+        src/core/services/MarketDataRefreshService.h
+        src/core/providers/YahooMarketDataProvider.cpp
+        src/core/providers/YahooMarketDataProvider.h
         src/core/services/EconomicDataIngestionService.cpp
         src/core/services/EconomicDataIngestionService.h
         src/core/services/MarketDataIngestionService.cpp
@@ -757,6 +763,57 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_provider_catalog_and_port PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_provider_catalog_and_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_provider_catalog_and_port COMMAND tst_provider_catalog_and_port)
+
+    add_executable(tst_market_data_refresh_service
+        tests/tst_market_data_refresh_service.cpp
+        src/core/services/MarketDataRefreshService.cpp
+        src/core/services/MarketDataRefreshService.h
+        src/core/services/MarketDataIngestionService.cpp
+        src/core/services/MarketDataIngestionService.h
+        src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/SqliteMarketDataStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_market_data_refresh_service PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_market_data_refresh_service PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_market_data_refresh_service COMMAND tst_market_data_refresh_service)
+
+    add_executable(tst_yahoo_market_data_provider
+        tests/tst_yahoo_market_data_provider.cpp
+        src/core/providers/YahooMarketDataProvider.cpp
+        src/core/providers/YahooMarketDataProvider.h
+        src/core/providers/YahooPipeline.cpp
+        src/core/providers/YahooPipeline.h
+        src/core/providers/YahooClient.cpp
+        src/core/providers/YahooClient.h
+        src/core/providers/YahooRequestBuilder.cpp
+        src/core/providers/YahooRequestBuilder.h
+        src/core/providers/YahooFinanceAdapter.cpp
+        src/core/providers/YahooFinanceAdapter.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/services/ProviderNormalizationService.cpp
+        src/core/services/ProviderNormalizationService.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+        src/application/MarketDataProviderPort.h
+    )
+    target_link_libraries(tst_yahoo_market_data_provider PRIVATE Qt6::Test Qt6::Core Qt6::Network)
+    target_include_directories(tst_yahoo_market_data_provider PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_yahoo_market_data_provider COMMAND tst_yahoo_market_data_provider)
 
     add_executable(tst_instrument_master
         tests/tst_instrument_master.cpp

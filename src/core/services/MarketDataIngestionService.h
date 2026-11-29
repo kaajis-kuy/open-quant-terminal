@@ -21,6 +21,9 @@ public:
     [[nodiscard]] bool persist(const oqt::providers::AdapterResult& result,
                                MarketDataWriteMode mode,
                                QString* errorMessage = nullptr);
+    [[nodiscard]] bool persist(const oqt::data::CanonicalMarketSeries& series,
+                               MarketDataWriteMode mode,
+                               QString* errorMessage = nullptr);
 
 private:
     oqt::storage::SqliteMarketDataStore& m_store;

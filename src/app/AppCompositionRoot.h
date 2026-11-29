@@ -5,10 +5,12 @@
 #include "application/RefreshTaskController.h"
 #include "core/providers/FredPipeline.h"
 #include "core/providers/YahooPipeline.h"
+#include "core/providers/YahooMarketDataProvider.h"
+#include "application/ProviderCatalog.h"
 #include "core/services/EconomicDataIngestionService.h"
 #include "core/services/FredEconomicRefreshService.h"
 #include "core/services/MarketDataIngestionService.h"
-#include "core/services/YahooMarketDataRefreshService.h"
+#include "core/services/MarketDataRefreshService.h"
 #include "core/storage/SqliteCanonicalDatasetStore.h"
 #include "core/storage/SqliteMarketDataStore.h"
 
@@ -69,7 +71,8 @@ public:
     void cancelMarketRefresh() override;
     void cancelEconomicRefresh() override;
 
-    [[nodiscard]] services::YahooMarketDataRefreshService* marketRefreshService();
+    [[nodiscard]] services::MarketDataRefreshService* marketRefreshService();
+    [[nodiscard]] const application::ProviderCatalog& providerCatalog() const;
     [[nodiscard]] services::FredEconomicRefreshService* economicRefreshService();
     [[nodiscard]] application::MarketExplorerQuery* marketExplorerQuery();
     [[nodiscard]] application::EconomicDataExplorerQuery* economicDataExplorerQuery();
@@ -92,9 +95,11 @@ private:
     std::unique_ptr<storage::SqliteCanonicalDatasetStore> m_economicStore;
     std::unique_ptr<services::MarketDataIngestionService> m_marketIngestion;
     std::unique_ptr<services::EconomicDataIngestionService> m_economicIngestion;
+    application::ProviderCatalog m_providerCatalog;
     std::unique_ptr<providers::YahooPipeline> m_yahooPipeline;
+    std::unique_ptr<providers::YahooMarketDataProvider> m_yahooProvider;
     std::unique_ptr<providers::FredPipeline> m_fredPipeline;
-    std::unique_ptr<services::YahooMarketDataRefreshService> m_yahooRefresh;
+    std::unique_ptr<services::MarketDataRefreshService> m_marketRefresh;
     std::unique_ptr<services::FredEconomicRefreshService> m_fredRefresh;
 };
 

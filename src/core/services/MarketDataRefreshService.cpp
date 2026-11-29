@@ -1,0 +1,48 @@
+#include "core/services/MarketDataRefreshService.h"
+#include <QPointer>
+#include <utility>
+namespace oqt::services {
+MarketDataRefreshService::MarketDataRefreshService(
+    oqt::application::MarketDataProviderPort& provider, MarketDataIngestionService& ingestion,
+    QObject* parent) : QObject(parent), m_provider(provider), m_ingestion(ingestion) {}
+MarketDataRefreshService::~MarketDataRefreshService() { cancel(); }
+bool MarketDataRefreshService::isBusy() const {
+    return !m_activeRequestId.isEmpty() || m_provider.isBusy();
+}
+void MarketDataRefreshService::cancel() {
+    if (!m_activeRequestId.isEmpty()) m_provider.cancel(m_activeRequestId);
+}
+bool MarketDataRefreshService::refresh(
+    oqt::application::HistoricalMarketDataRequest request, MarketDataWriteMode mode) {
+    if (isBusy() || !request.validate().isEmpty()
+        || request.providerId.trimmed() != m_provider.providerId()) return false;
+    m_activeRequestId = request.requestId;
+    m_mode = mode;
+    QPointer<MarketDataRefreshService> guard(this);
+    const bool started = m_provider.fetchHistorical(request,
+        [guard](oqt::application::MarketDataFetchResult result) mutable {
+            if (guard) guard->handleFinished(std::move(result));
+        });
+    if (!started) m_activeRequestId.clear();
+    return started;
+}
+void MarketDataRefreshService::handleFinished(oqt::application::MarketDataFetchResult result) {
+    if (m_activeRequestId.isEmpty() || result.requestId != m_activeRequestId) return;
+    QString error;
+    bool persisted = false;
+    const bool canPersist = result.validate() && result.series
+        && (result.status == oqt::application::MarketDataFetchStatus::Success
+            || result.status == oqt::application::MarketDataFetchStatus::Partial
+            || result.status == oqt::application::MarketDataFetchStatus::Empty);
+    if (canPersist) persisted = m_ingestion.persist(*result.series, m_mode, &error);
+    else if (result.status == oqt::application::MarketDataFetchStatus::Cancelled)
+        error = QStringLiteral("Market data request cancelled");
+    else {
+        error = result.errors.join(QStringLiteral("; "));
+        if (error.isEmpty()) error = QStringLiteral("Provider returned an invalid or empty result");
+    }
+    const QString requestId = m_activeRequestId;
+    m_activeRequestId.clear();
+    emit finished(requestId, persisted, error, result);
+}
+} // namespace oqt::services
