@@ -955,10 +955,6 @@ if(OQT_BUILD_TESTS)
     target_include_directories(tst_instrument_master PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_instrument_master COMMAND tst_instrument_master)
 
-    set_tests_properties(tst_main_window PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-    )
-endif()
 
     add_executable(tst_macro_calendar_query
         tests/tst_macro_calendar_query.cpp
@@ -968,3 +964,8 @@ endif()
     target_link_libraries(tst_macro_calendar_query PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_macro_calendar_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_macro_calendar_query COMMAND tst_macro_calendar_query)
+
+    set_tests_properties(tst_main_window PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
+endif()

@@ -31,15 +31,11 @@ private slots:
 
     void forwardsNormalizedSpecificationAndClearsError() {
         bool called = false;
-        MacroCalendarQuery query([&called](const oqt::data::MacroEventQuery& request, QString*)
+        oqt::data::MacroEventQuery captured;
+        MacroCalendarQuery query([&called, &captured](const oqt::data::MacroEventQuery& request, QString*)
             -> std::optional<oqt::data::MacroEventPage> {
             called = true;
-            QCOMPARE(request.providerId, QStringLiteral("fred"));
-            QCOMPARE(request.geography, QStringLiteral("US"));
-            QCOMPARE(request.eventType, QStringLiteral("inflation"));
-            QCOMPARE(request.pageSize, qsizetype(25));
-            QCOMPARE(request.offset, qint64(50));
-            QVERIFY(request.asOfUtc.has_value());
+            captured = request;
             oqt::data::MacroEventPage page;
             page.pageSize = request.pageSize;
             page.offset = request.offset;
@@ -58,6 +54,12 @@ private slots:
         const auto result = query.execute(spec, &error);
         QVERIFY(result.has_value());
         QVERIFY(called);
+        QCOMPARE(captured.providerId, QStringLiteral("fred"));
+        QCOMPARE(captured.geography, QStringLiteral("US"));
+        QCOMPARE(captured.eventType, QStringLiteral("inflation"));
+        QCOMPARE(captured.pageSize, qsizetype(25));
+        QCOMPARE(captured.offset, qint64(50));
+        QVERIFY(captured.asOfUtc.has_value());
         QVERIFY(error.isEmpty());
     }
 

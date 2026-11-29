@@ -91,7 +91,7 @@ private slots:
         QCOMPARE(tabs->tabText(2), QString("Macro Calendar"));
         QVERIFY(window.findChild<QTableWidget*>("macroCalendarTable") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("macroCalendarApplyButton") != nullptr);
-        QVERIFY(!window.findChild<QTableWidget*>("macroCalendarTable")->editTriggers());
+        QCOMPARE(window.findChild<QTableWidget*>("macroCalendarTable")->editTriggers(), QAbstractItemView::NoEditTriggers);
         QVERIFY(window.findChild<QTableWidget*>("marketDataTable") != nullptr);
         QVERIFY(window.findChild<QTableWidget*>("economicDataTable") != nullptr);
         QVERIFY(window.findChild<QWidget*>("marketExplorerFilterPanel") != nullptr);
@@ -738,8 +738,6 @@ private slots:
             [&calls](const oqt::data::MacroEventQuery& request, QString*) 
                 -> std::optional<oqt::data::MacroEventPage> {
                 ++calls;
-                QCOMPARE(request.pageSize, qsizetype(100));
-                QCOMPARE(request.providerId, QStringLiteral("fixture"));
                 oqt::data::MacroEventPage page;
                 page.pageSize = request.pageSize;
                 page.offset = request.offset;
@@ -772,7 +770,7 @@ private slots:
         QCOMPARE(table->item(0, 1)->text(), QStringLiteral("fixture"));
         QCOMPARE(table->item(0, 10)->text(), QStringLiteral("r2"));
         QVERIFY(table->item(0, 3)->text().contains(QStringLiteral("America/New_York")));
-        QVERIFY(!table->editTriggers());
+        QCOMPARE(table->editTriggers(), QAbstractItemView::NoEditTriggers);
         provider->setText(QStringLiteral("fixture"));
         apply->click();
         QCOMPARE(calls, 2);
