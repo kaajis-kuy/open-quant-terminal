@@ -2,6 +2,8 @@
 
 #include <QMainWindow>
 
+#include "application/ExplorerQuerySpecification.h"
+
 
 namespace oqt::providers { struct AdapterResult; }
 
@@ -97,6 +99,7 @@ private:
     QLabel* m_marketSummary = nullptr;
     OqtChartWidget* m_marketChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
+    oqt::application::ExplorerQuerySpecification m_marketActiveSpecification;
 
     QComboBox* m_economicCatalogSelector = nullptr;
     QPushButton* m_economicCatalogPrevious = nullptr;
@@ -115,4 +118,5 @@ private:
     QLabel* m_economicSummary = nullptr;
     OqtChartWidget* m_economicChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_economicFilterPanel = nullptr;
+    oqt::application::ExplorerQuerySpecification m_economicActiveSpecification;
 };
