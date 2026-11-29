@@ -1,5 +1,6 @@
 #include "core/storage/SqliteMarketDataStore.h"
 #include "core/storage/ExplorerSqlQueryBuilder.h"
+#include "core/data/CanonicalInstrument.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -207,7 +208,7 @@ bool SqliteMarketDataStore::backupTo(const QString& destinationPath,
 }
 
 bool SqliteMarketDataStore::initializeSchema(QString* errorMessage) {
-    constexpr int currentSchemaVersion = 1;
+    constexpr int currentSchemaVersion = 2;
 
     QSqlQuery foreignKeys(m_database);
     if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON"))) {
@@ -293,7 +294,218 @@ bool SqliteMarketDataStore::initializeSchema(QString* errorMessage) {
         m_database.rollback();
         return false;
     }
+
+    // Schema v2 adds canonical instruments and provider-scoped identifiers.
+    // Legacy symbols are not mapped automatically because exchange/market
+    // context cannot be safely inferred from the historical rows.
+    if (!m_database.transaction()) {
+        setError(errorMessage, m_database.lastError().text());
+        return false;
+    }
+    const QStringList migrationStatements = {
+        QStringLiteral("CREATE TABLE IF NOT EXISTS instruments ("
+                       "instrument_id TEXT PRIMARY KEY, asset_class TEXT NOT NULL, "
+                       "symbol TEXT NOT NULL, name TEXT NOT NULL, exchange_mic TEXT NULL, "
+                       "currency TEXT NULL, country TEXT NULL, is_active INTEGER NOT NULL DEFAULT 1, "
+                       "metadata_json TEXT NOT NULL DEFAULT '{}')"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS provider_instrument_identifiers ("
+                       "provider_id TEXT NOT NULL, identifier_type TEXT NOT NULL, "
+                       "identifier_value TEXT NOT NULL, exchange_code TEXT NOT NULL DEFAULT '', "
+                       "market TEXT NOT NULL DEFAULT '', instrument_id TEXT NOT NULL, "
+                       "PRIMARY KEY(provider_id, identifier_type, identifier_value, exchange_code, market), "
+                       "FOREIGN KEY(instrument_id) REFERENCES instruments(instrument_id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_provider_instrument_lookup "
+                       "ON provider_instrument_identifiers(provider_id, identifier_value)"),
+        QStringLiteral("INSERT OR IGNORE INTO instruments "
+                       "(instrument_id,asset_class,symbol,name,is_active,metadata_json) "
+                       "SELECT instrument_id,'unknown',MIN(provider_symbol),instrument_id,1,'{}' "
+                       "FROM market_series GROUP BY instrument_id")
+    };
+    QSqlQuery migrationQuery(m_database);
+    for (const QString& statement : migrationStatements) {
+        if (!migrationQuery.exec(statement)) {
+            setError(errorMessage, sqlError(migrationQuery));
+            m_database.rollback();
+            return false;
+        }
+    }
+    if (!migrationQuery.exec(QStringLiteral("PRAGMA user_version = 2"))) {
+        setError(errorMessage, sqlError(migrationQuery));
+        m_database.rollback();
+        return false;
+    }
+    if (!m_database.commit()) {
+        setError(errorMessage, m_database.lastError().text());
+        m_database.rollback();
+        return false;
+    }
     return true;
+}
+
+bool SqliteMarketDataStore::saveInstrument(
+    const oqt::data::CanonicalInstrument& instrument, QString* errorMessage) {
+    if (!isOpen()) {
+        setError(errorMessage, QStringLiteral("database is not open"));
+        return false;
+    }
+    const QStringList validationErrors = instrument.validate();
+    if (!validationErrors.isEmpty()) {
+        setError(errorMessage, validationErrors.join(QStringLiteral("; ")));
+        return false;
+    }
+    if (!m_database.transaction()) {
+        setError(errorMessage, m_database.lastError().text());
+        return false;
+    }
+
+    QSqlQuery upsert(m_database);
+    upsert.prepare(QStringLiteral(
+        "INSERT INTO instruments (instrument_id,asset_class,symbol,name,exchange_mic,currency,"
+        "country,is_active,metadata_json) VALUES (?,?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(instrument_id) DO UPDATE SET asset_class=excluded.asset_class,"
+        "symbol=excluded.symbol,name=excluded.name,exchange_mic=excluded.exchange_mic,"
+        "currency=excluded.currency,country=excluded.country,is_active=excluded.is_active,"
+        "metadata_json=excluded.metadata_json"));
+    upsert.addBindValue(instrument.instrumentId);
+    upsert.addBindValue(instrument.assetClass);
+    upsert.addBindValue(instrument.symbol);
+    upsert.addBindValue(instrument.name);
+    upsert.addBindValue(instrument.exchangeMic);
+    upsert.addBindValue(instrument.currency);
+    upsert.addBindValue(instrument.country);
+    upsert.addBindValue(instrument.active ? 1 : 0);
+    upsert.addBindValue(instrument.metadataJson.isEmpty() ? QStringLiteral("{}") : instrument.metadataJson);
+    if (!upsert.exec()) {
+        setError(errorMessage, sqlError(upsert));
+        m_database.rollback();
+        return false;
+    }
+
+    for (const auto& identifier : instrument.providerIdentifiers) {
+        QSqlQuery insert(m_database);
+        insert.prepare(QStringLiteral(
+            "INSERT OR IGNORE INTO provider_instrument_identifiers "
+            "(provider_id,identifier_type,identifier_value,exchange_code,market,instrument_id) "
+            "VALUES (?,?,?,?,?,?)"));
+        insert.addBindValue(identifier.providerId);
+        insert.addBindValue(identifier.identifierType);
+        insert.addBindValue(identifier.identifierValue);
+        insert.addBindValue(identifier.exchangeCode);
+        insert.addBindValue(identifier.market);
+        insert.addBindValue(instrument.instrumentId);
+        if (!insert.exec()) {
+            setError(errorMessage, sqlError(insert));
+            m_database.rollback();
+            return false;
+        }
+
+        QSqlQuery verify(m_database);
+        verify.prepare(QStringLiteral(
+            "SELECT instrument_id FROM provider_instrument_identifiers WHERE provider_id=? "
+            "AND identifier_type=? AND identifier_value=? AND exchange_code=? AND market=?"));
+        verify.addBindValue(identifier.providerId);
+        verify.addBindValue(identifier.identifierType);
+        verify.addBindValue(identifier.identifierValue);
+        verify.addBindValue(identifier.exchangeCode);
+        verify.addBindValue(identifier.market);
+        if (!verify.exec() || !verify.next()
+            || verify.value(0).toString() != instrument.instrumentId) {
+            setError(errorMessage, QStringLiteral(
+                "provider identifier already maps to a different canonical instrument"));
+            m_database.rollback();
+            return false;
+        }
+    }
+
+    if (!m_database.commit()) {
+        setError(errorMessage, m_database.lastError().text());
+        m_database.rollback();
+        return false;
+    }
+    return true;
+}
+
+std::optional<oqt::data::CanonicalInstrument> SqliteMarketDataStore::loadInstrument(
+    const QString& instrumentId, QString* errorMessage) const {
+    if (!isOpen()) {
+        setError(errorMessage, QStringLiteral("database is not open"));
+        return std::nullopt;
+    }
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+        "SELECT instrument_id,asset_class,symbol,name,exchange_mic,currency,country,is_active,metadata_json "
+        "FROM instruments WHERE instrument_id=?"));
+    query.addBindValue(instrumentId);
+    if (!query.exec()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    if (!query.next()) {
+        if (errorMessage) errorMessage->clear();
+        return std::nullopt;
+    }
+
+    oqt::data::CanonicalInstrument instrument;
+    instrument.instrumentId = query.value(0).toString();
+    instrument.assetClass = query.value(1).toString();
+    instrument.symbol = query.value(2).toString();
+    instrument.name = query.value(3).toString();
+    instrument.exchangeMic = query.value(4).toString();
+    instrument.currency = query.value(5).toString();
+    instrument.country = query.value(6).toString();
+    instrument.active = query.value(7).toBool();
+    instrument.metadataJson = query.value(8).toString();
+
+    QSqlQuery identifiers(m_database);
+    identifiers.prepare(QStringLiteral(
+        "SELECT provider_id,identifier_type,identifier_value,exchange_code,market "
+        "FROM provider_instrument_identifiers WHERE instrument_id=? "
+        "ORDER BY provider_id,identifier_type,identifier_value,exchange_code,market"));
+    identifiers.addBindValue(instrumentId);
+    if (!identifiers.exec()) {
+        setError(errorMessage, sqlError(identifiers));
+        return std::nullopt;
+    }
+    while (identifiers.next()) {
+        instrument.providerIdentifiers.append({
+            identifiers.value(0).toString(), identifiers.value(1).toString(),
+            identifiers.value(2).toString(), identifiers.value(3).toString(),
+            identifiers.value(4).toString()
+        });
+    }
+    if (errorMessage) errorMessage->clear();
+    return instrument;
+}
+
+std::optional<oqt::data::CanonicalInstrument> SqliteMarketDataStore::resolveProviderIdentifier(
+    const oqt::data::ProviderInstrumentIdentifier& identifier, QString* errorMessage) const {
+    if (!isOpen()) {
+        setError(errorMessage, QStringLiteral("database is not open"));
+        return std::nullopt;
+    }
+    const QStringList validationErrors = identifier.validate();
+    if (!validationErrors.isEmpty()) {
+        setError(errorMessage, validationErrors.join(QStringLiteral("; ")));
+        return std::nullopt;
+    }
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+        "SELECT instrument_id FROM provider_instrument_identifiers WHERE provider_id=? "
+        "AND identifier_type=? AND identifier_value=? AND exchange_code=? AND market=?"));
+    query.addBindValue(identifier.providerId);
+    query.addBindValue(identifier.identifierType);
+    query.addBindValue(identifier.identifierValue);
+    query.addBindValue(identifier.exchangeCode);
+    query.addBindValue(identifier.market);
+    if (!query.exec()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    if (!query.next()) {
+        if (errorMessage) errorMessage->clear();
+        return std::nullopt;
+    }
+    return loadInstrument(query.value(0).toString(), errorMessage);
 }
 
 bool SqliteMarketDataStore::saveSeries(

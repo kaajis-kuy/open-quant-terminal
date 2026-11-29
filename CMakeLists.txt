@@ -31,6 +31,8 @@ add_executable(open-quant-terminal
     src/app/MainWindow.h
     src/core/data/CanonicalData.cpp
     src/core/data/CanonicalData.h
+    src/core/data/CanonicalInstrument.cpp
+    src/core/data/CanonicalInstrument.h
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
     src/core/storage/SqliteMarketDataStore.cpp
@@ -186,6 +188,8 @@ if(OQT_BUILD_TESTS)
         src/core/data/MarketData.h
         src/core/data/CanonicalData.cpp
         src/core/data/CanonicalData.h
+        src/core/data/CanonicalInstrument.cpp
+        src/core/data/CanonicalInstrument.h
     )
 
     target_link_libraries(tst_sqlite_market_data_store
@@ -739,6 +743,23 @@ if(OQT_BUILD_TESTS)
     )
     add_test(NAME tst_explorer_store_query_execution
              COMMAND tst_explorer_store_query_execution)
+
+    add_executable(tst_instrument_master
+        tests/tst_instrument_master.cpp
+        src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/storage/SqliteMarketDataStore.h
+        src/core/data/CanonicalInstrument.cpp
+        src/core/data/CanonicalInstrument.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_instrument_master PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_instrument_master PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_instrument_master COMMAND tst_instrument_master)
 
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"

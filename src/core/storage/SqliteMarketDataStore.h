@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/data/MarketData.h"
+#include "core/data/CanonicalInstrument.h"
 #include "core/data/CatalogData.h"
 #include "application/ExplorerQuerySpecification.h"
 
@@ -43,6 +44,13 @@ public:
     // Creates a consistent, compact SQLite snapshot at a new destination path.
     [[nodiscard]] bool backupTo(const QString& destinationPath,
                                  QString* errorMessage = nullptr) const;
+    [[nodiscard]] bool saveInstrument(const oqt::data::CanonicalInstrument& instrument,
+                                      QString* errorMessage = nullptr);
+    [[nodiscard]] std::optional<oqt::data::CanonicalInstrument> loadInstrument(
+        const QString& instrumentId, QString* errorMessage = nullptr) const;
+    [[nodiscard]] std::optional<oqt::data::CanonicalInstrument> resolveProviderIdentifier(
+        const oqt::data::ProviderInstrumentIdentifier& identifier,
+        QString* errorMessage = nullptr) const;
     [[nodiscard]] bool saveSeries(const oqt::data::CanonicalMarketSeries& series,
                                   QString* errorMessage = nullptr);
     // Inserts or updates supplied candles without deleting older stored bars.
