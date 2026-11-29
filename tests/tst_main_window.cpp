@@ -12,6 +12,8 @@
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QAction>
+#include <QItemSelectionModel>
 #include <QtTest>
 
 class FakeRefreshTaskController final : public oqt::application::RefreshTaskController {
@@ -663,6 +665,43 @@ private slots:
         QCOMPARE(economicSpecs.last().offset, qint64(200));
         QCOMPARE(marketSpecs.last().filters.first().value, QStringLiteral("200"));
         QCOMPARE(economicSpecs.last().filters.first().value, QStringLiteral("GDP"));
+    }
+
+    void explorerTablesSupportIndependentColumnVisibilityAndRangeSelection() {
+        MainWindow window;
+        auto* market = window.findChild<QTableWidget*>("marketDataTable");
+        auto* economic = window.findChild<QTableWidget*>("economicDataTable");
+        QVERIFY(market != nullptr);
+        QVERIFY(economic != nullptr);
+
+        QCOMPARE(market->selectionBehavior(), QAbstractItemView::SelectRows);
+        QCOMPARE(economic->selectionBehavior(), QAbstractItemView::SelectRows);
+        QCOMPARE(market->selectionMode(), QAbstractItemView::ExtendedSelection);
+        QCOMPARE(economic->selectionMode(), QAbstractItemView::ExtendedSelection);
+
+        auto* marketFirst = market->findChild<QAction*>("marketDataTableColumnVisibleAction0");
+        auto* marketSecond = market->findChild<QAction*>("marketDataTableColumnVisibleAction1");
+        auto* economicFirst = economic->findChild<QAction*>("economicDataTableColumnVisibleAction0");
+        QVERIFY(marketFirst && marketSecond && economicFirst);
+        QVERIFY(!market->isColumnHidden(0));
+        QVERIFY(!economic->isColumnHidden(0));
+
+        marketFirst->setChecked(false);
+        QVERIFY(market->isColumnHidden(0));
+        QVERIFY(!economic->isColumnHidden(0));
+        marketSecond->setChecked(false);
+        QVERIFY(!market->isColumnHidden(1)); // Last visible column cannot be hidden.
+        marketFirst->setChecked(true);
+        marketSecond->setChecked(false);
+        QVERIFY(market->isColumnHidden(1));
+        QVERIFY(!economic->isColumnHidden(0));
+
+        market->setRowCount(4);
+        for (int row = 0; row < 4; ++row)
+            market->setItem(row, 0, new QTableWidgetItem(QString::number(row)));
+        QItemSelection range(market->model()->index(1, 0), market->model()->index(3, 0));
+        market->selectionModel()->select(range, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        QCOMPARE(market->selectionModel()->selectedRows().size(), 3);
     }
 
     void window_starts_in_ready_state() {
