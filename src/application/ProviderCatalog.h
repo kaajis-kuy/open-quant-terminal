@@ -1,9 +1,11 @@
 #pragma once
 
+#include <QHash>
 #include <QString>
 #include <QStringList>
 
 #include <algorithm>
+#include <utility>
 
 namespace oqt::application {
 
