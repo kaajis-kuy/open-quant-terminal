@@ -1,4 +1,5 @@
 #include "core/storage/SqliteMarketDataStore.h"
+#include "core/storage/ExplorerSqlQueryBuilder.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -556,6 +557,103 @@ std::optional<CanonicalMarketSeriesPage> SqliteMarketDataStore::loadSeriesPage(
                                  std::nullopt, pageSize, errorMessage, offset, &hasMore);
     if (!series) return std::nullopt;
     return CanonicalMarketSeriesPage{std::move(*series), hasMore, offset, pageSize};
+}
+
+std::optional<ExplorerMarketQueryPage> SqliteMarketDataStore::querySeries(
+    const QString& providerId, const QString& instrumentId, const QString& interval,
+    const oqt::application::ExplorerQuerySpecification& specification,
+    QString* errorMessage) const {
+    using oqt::application::ExplorerDomain;
+    if (!isOpen()) {
+        setError(errorMessage, QStringLiteral("database is not open"));
+        return std::nullopt;
+    }
+    if (specification.domain != ExplorerDomain::Market) {
+        setError(errorMessage, QStringLiteral("Market store requires a Market query specification"));
+        return std::nullopt;
+    }
+    if (providerId.trimmed().isEmpty() || instrumentId.trimmed().isEmpty()
+        || interval.trimmed().isEmpty()) {
+        setError(errorMessage, QStringLiteral("provider, instrument and interval are required"));
+        return std::nullopt;
+    }
+
+    QString planError;
+    const auto plan = ExplorerSqlQueryBuilder::build(specification, &planError);
+    if (!plan) {
+        setError(errorMessage, planError);
+        return std::nullopt;
+    }
+
+    QSqlQuery exists(m_database);
+    exists.prepare(QStringLiteral(
+        "SELECT 1 FROM market_series WHERE provider_id=? AND instrument_id=? AND interval=?"));
+    exists.addBindValue(providerId);
+    exists.addBindValue(instrumentId);
+    exists.addBindValue(interval);
+    if (!exists.exec()) {
+        setError(errorMessage, sqlError(exists));
+        return std::nullopt;
+    }
+    if (!exists.next()) {
+        if (errorMessage) errorMessage->clear();
+        return std::nullopt;
+    }
+    exists.finish();
+
+    QString sql = QStringLiteral(
+        "SELECT b.timestamp_ms,b.open,b.high,b.low,b.close,b.adjusted_close,b.volume "
+        "FROM market_bars b WHERE b.provider_id=? AND b.instrument_id=? AND b.interval=?");
+    if (!plan->whereClause.isEmpty())
+        sql += QStringLiteral(" AND ") + plan->whereClause.mid(QStringLiteral("WHERE ").size());
+    sql += QLatin1Char(' ') + plan->orderByClause + QStringLiteral(" LIMIT ? OFFSET ?");
+
+    QSqlQuery query(m_database);
+    if (!query.prepare(sql)) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    query.addBindValue(providerId);
+    query.addBindValue(instrumentId);
+    query.addBindValue(interval);
+    for (const QVariant& value : plan->bindings) query.addBindValue(value);
+    query.addBindValue(plan->limit + 1);
+    query.addBindValue(plan->offset);
+    if (!query.exec()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+
+    ExplorerMarketQueryPage page;
+    page.offset = plan->offset;
+    page.pageSize = static_cast<qsizetype>(plan->limit);
+    while (query.next()) {
+        oqt::data::CanonicalMarketBar bar;
+        bar.timestamp = QDateTime::fromMSecsSinceEpoch(
+            query.value(0).toLongLong(), QTimeZone::UTC);
+        bar.open = query.value(1).toDouble();
+        bar.high = query.value(2).toDouble();
+        bar.low = query.value(3).toDouble();
+        bar.close = query.value(4).toDouble();
+        if (!query.isNull(5)) bar.adjustedClose = query.value(5).toDouble();
+        if (!query.isNull(6)) bar.volume = query.value(6).toDouble();
+        const QStringList errors = bar.validate();
+        if (!errors.isEmpty()) {
+            setError(errorMessage, errors.join(QStringLiteral("; ")));
+            return std::nullopt;
+        }
+        page.bars.append(std::move(bar));
+    }
+    if (query.lastError().isValid()) {
+        setError(errorMessage, sqlError(query));
+        return std::nullopt;
+    }
+    if (page.bars.size() > page.pageSize) {
+        page.hasMore = true;
+        page.bars.removeLast();
+    }
+    if (errorMessage) errorMessage->clear();
+    return page;
 }
 
 std::optional<oqt::data::CanonicalMarketSeries> SqliteMarketDataStore::loadSeriesRange(
