@@ -69,6 +69,7 @@ signals:
 private:
     void startAttempt();
     void handleReply(QNetworkReply* reply);
+    void handleAttemptTimeout();
     void scheduleRetry(int httpStatus, const QString& errorMessage,
                        const QString& errorClass, int retryAfterMs,
                        const QString& retryAfterSource);
@@ -84,6 +85,8 @@ private:
     QUrl m_endpointOverride;
     QPointer<QNetworkReply> m_reply;
     QTimer m_retryTimer;
+    QTimer m_attemptTimer;
+    QTimer m_deadlineTimer;
     QString m_requestId;
     YahooChartRequest m_request;
     YahooRetryPolicy m_retryPolicy;
