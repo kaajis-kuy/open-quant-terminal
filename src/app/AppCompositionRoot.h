@@ -14,6 +14,8 @@
 #include "core/services/FredEconomicRefreshService.h"
 #include "core/services/MarketDataIngestionService.h"
 #include "core/services/MarketDataRefreshService.h"
+#include "core/services/MacroEventIngestionService.h"
+#include "core/storage/SqliteMacroEventStore.h"
 #include "core/storage/SqliteCanonicalDatasetStore.h"
 #include "core/storage/SqliteMarketDataStore.h"
 
@@ -62,6 +64,11 @@ public:
         oqt::application::EconomicObservationFetchRequest request,
         QString* errorMessage = nullptr);
 
+    [[nodiscard]] bool persistMacroEventRevision(
+        const oqt::data::MacroEventRevision& event, QString* errorMessage = nullptr);
+    [[nodiscard]] std::optional<oqt::data::MacroEventPage> queryMacroEvents(
+        const oqt::data::MacroEventQuery& query, QString* errorMessage = nullptr) const;
+
     [[nodiscard]] bool refreshEconomicData(
         oqt::providers::FredObservationRequest request,
         QString datasetId,
@@ -101,8 +108,10 @@ private:
     std::unique_ptr<application::EconomicDatasetCatalogQuery> m_economicDatasetCatalogQuery;
     std::unique_ptr<storage::SqliteMarketDataStore> m_marketStore;
     std::unique_ptr<storage::SqliteCanonicalDatasetStore> m_economicStore;
+    std::unique_ptr<storage::SqliteMacroEventStore> m_macroEventStore;
     std::unique_ptr<services::MarketDataIngestionService> m_marketIngestion;
     std::unique_ptr<services::EconomicDataIngestionService> m_economicIngestion;
+    std::unique_ptr<services::MacroEventIngestionService> m_macroEventIngestion;
     application::ProviderCatalog m_providerCatalog;
     application::EconomicProviderCatalog m_economicProviderCatalog;
     std::unique_ptr<providers::YahooPipeline> m_yahooPipeline;

@@ -72,7 +72,10 @@ private slots:
     void validatesRequiredIdentityTimezoneAndFiniteValues() {
         auto event = fixture(QStringLiteral("r1"), 3.2);
         QVERIFY(event.validate().isEmpty());
-        event.timeZoneId.clear();
+        event.timeZoneId = QStringLiteral("Not/A_Real_Zone");
+        QVERIFY(!event.validate().isEmpty());
+        event = fixture(QStringLiteral("r1"), 3.2);
+        event.status = static_cast<MacroEventStatus>(99);
         QVERIFY(!event.validate().isEmpty());
         event = fixture(QStringLiteral("r1"), std::numeric_limits<double>::infinity());
         QVERIFY(!event.validate().isEmpty());

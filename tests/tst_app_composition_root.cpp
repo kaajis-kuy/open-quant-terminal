@@ -203,6 +203,33 @@ private slots:
         const auto economicCatalog = composition.economicDatasetCatalogQuery()->execute({}, 10, 0, &error);
         QVERIFY2(economicCatalog.has_value(), qPrintable(error));
         QVERIFY(economicCatalog->entries.isEmpty());
+
+        oqt::data::MacroEventRevision event;
+        event.providerId = QStringLiteral("fixture");
+        event.eventId = QStringLiteral("us.cpi.2026-11");
+        event.revisionId = QStringLiteral("r1");
+        event.sourceUrl = QStringLiteral("https://example.invalid/calendar");
+        event.eventType = QStringLiteral("inflation");
+        event.geography = QStringLiteral("US");
+        event.scheduledAt = QDateTime::fromString(
+            QStringLiteral("2026-12-10T08:30:00-05:00"), Qt::ISODate);
+        event.timeZoneId = QStringLiteral("America/New_York");
+        event.forecastValue = 3.2;
+        event.unit = QStringLiteral("percent");
+        event.status = oqt::data::MacroEventStatus::Scheduled;
+        event.revisedAt = QDateTime::fromString(
+            QStringLiteral("2026-11-29T12:00:00Z"), Qt::ISODate);
+        QVERIFY2(composition.persistMacroEventRevision(event, &error), qPrintable(error));
+
+        oqt::data::MacroEventQuery eventQuery;
+        eventQuery.fromUtc = QDateTime::fromString(
+            QStringLiteral("2026-12-01T00:00:00Z"), Qt::ISODate);
+        eventQuery.toUtc = QDateTime::fromString(
+            QStringLiteral("2026-12-31T23:59:59Z"), Qt::ISODate);
+        const auto events = composition.queryMacroEvents(eventQuery, &error);
+        QVERIFY2(events.has_value(), qPrintable(error));
+        QCOMPARE(events->events.size(), qsizetype(1));
+        QCOMPARE(events->events.first().eventId, event.eventId);
     }
 
     void economicDatabaseFailureDoesNotDisableMarketModule() {

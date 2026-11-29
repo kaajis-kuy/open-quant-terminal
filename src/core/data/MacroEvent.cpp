@@ -1,5 +1,7 @@
 #include "core/data/MacroEvent.h"
 
+#include <QTimeZone>
+
 #include <cmath>
 
 namespace oqt::data {
@@ -13,8 +15,9 @@ QStringList MacroEventRevision::validate() const {
     if (geography.trimmed().isEmpty()) errors << QStringLiteral("geography is required");
     if (!scheduledAt.isValid() || scheduledAt.timeSpec() == Qt::LocalTime)
         errors << QStringLiteral("scheduledAt must be a valid offset-aware timestamp");
-    if (timeZoneId.trimmed().isEmpty())
-        errors << QStringLiteral("timeZoneId must be an explicit IANA timezone identifier");
+    const QByteArray zoneId = timeZoneId.trimmed().toUtf8();
+    if (zoneId.isEmpty() || !QTimeZone::isTimeZoneIdAvailable(zoneId))
+        errors << QStringLiteral("timeZoneId must be a valid IANA timezone identifier");
     if (actualReleaseAt.has_value()
         && (!actualReleaseAt->isValid() || actualReleaseAt->timeSpec() == Qt::LocalTime))
         errors << QStringLiteral("actualReleaseAt must be a valid offset-aware timestamp");
@@ -26,6 +29,10 @@ QStringList MacroEventRevision::validate() const {
     };
     if (!finite(actualValue) || !finite(previousValue) || !finite(forecastValue))
         errors << QStringLiteral("event values must be finite when present");
+    const int statusValue = static_cast<int>(status);
+    if (statusValue < static_cast<int>(MacroEventStatus::Scheduled)
+        || statusValue > static_cast<int>(MacroEventStatus::Delayed))
+        errors << QStringLiteral("status is invalid");
     if (status == MacroEventStatus::Released && !actualReleaseAt.has_value())
         errors << QStringLiteral("released events require actualReleaseAt");
     return errors;

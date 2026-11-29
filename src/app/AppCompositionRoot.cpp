@@ -43,6 +43,8 @@ void AppCompositionRoot::reset() {
     m_fredEconomicProvider.reset();
     m_fredPipeline.reset();
     m_yahooPipeline.reset();
+    m_macroEventIngestion.reset();
+    m_macroEventStore.reset();
     m_economicIngestion.reset();
     m_marketIngestion.reset();
     m_economicStore.reset();
@@ -174,6 +176,14 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
         if (m_economicStore->open(&economicError)) {
             m_economicIngestion = std::make_unique<services::EconomicDataIngestionService>(
                 *m_economicStore);
+            m_macroEventStore = std::make_unique<storage::SqliteMacroEventStore>(
+                m_economicDatabasePath);
+            if (m_macroEventStore->open(&economicError)) {
+                m_macroEventIngestion = std::make_unique<services::MacroEventIngestionService>(
+                    *m_macroEventStore);
+            } else {
+                m_macroEventStore.reset();
+            }
             m_fredPipeline = std::make_unique<providers::FredPipeline>();
             m_fredEconomicProvider = std::make_unique<providers::FredEconomicDataProvider>(
                 *m_fredPipeline, [] { return qEnvironmentVariable("OQT_FRED_API_KEY").trimmed(); });
@@ -259,6 +269,24 @@ const ModuleStartupStatus& AppCompositionRoot::marketStatus() const { return m_m
 const ModuleStartupStatus& AppCompositionRoot::economicStatus() const { return m_economicStatus; }
 QString AppCompositionRoot::marketDatabasePath() const { return m_marketDatabasePath; }
 QString AppCompositionRoot::economicDatabasePath() const { return m_economicDatabasePath; }
+
+bool AppCompositionRoot::persistMacroEventRevision(
+    const oqt::data::MacroEventRevision& event, QString* errorMessage) {
+    if (!m_economicStatus.available || !m_macroEventIngestion) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic macro event module is unavailable");
+        return false;
+    }
+    return m_macroEventIngestion->persist(event, errorMessage);
+}
+
+std::optional<oqt::data::MacroEventPage> AppCompositionRoot::queryMacroEvents(
+    const oqt::data::MacroEventQuery& query, QString* errorMessage) const {
+    if (!m_economicStatus.available || !m_macroEventStore) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic macro event module is unavailable");
+        return std::nullopt;
+    }
+    return m_macroEventStore->query(query, errorMessage);
+}
 
 bool AppCompositionRoot::refreshEconomicObservations(
     application::EconomicObservationFetchRequest request, QString* errorMessage) {
