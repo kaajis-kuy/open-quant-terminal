@@ -676,6 +676,29 @@ if(OQT_BUILD_TESTS)
     add_test(NAME tst_explorer_sql_query_builder
              COMMAND tst_explorer_sql_query_builder)
 
+    add_executable(tst_explorer_store_query_execution
+        tests/tst_explorer_store_query_execution.cpp
+        src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/SqliteMarketDataStore.h
+        src/core/storage/SqliteCanonicalDatasetStore.cpp
+        src/core/storage/SqliteCanonicalDatasetStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/application/ExplorerQuerySpecification.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_explorer_store_query_execution
+        PRIVATE Qt6::Test Qt6::Core Qt6::Sql
+    )
+    target_include_directories(tst_explorer_store_query_execution
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(NAME tst_explorer_store_query_execution
+             COMMAND tst_explorer_store_query_execution)
+
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
