@@ -18,7 +18,7 @@ namespace oqt::app {
 
 class ResearchChartWidget final : public QWidget {
 public:
-    explicit OqtChartWidget(QWidget* parent = nullptr) : QWidget(parent) {
+    explicit ResearchChartWidget(QWidget* parent = nullptr) : QWidget(parent) {
         setMinimumHeight(250);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     }
