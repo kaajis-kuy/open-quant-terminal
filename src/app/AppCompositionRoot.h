@@ -1,6 +1,7 @@
 #pragma once
 
 #include "application/DataExplorerQueries.h"
+#include "application/MacroCalendarQuery.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
 #include "core/providers/FredPipeline.h"
@@ -93,6 +94,7 @@ public:
     [[nodiscard]] application::EconomicDataExplorerQuery* economicDataExplorerQuery();
     [[nodiscard]] application::MarketInstrumentCatalogQuery* marketInstrumentCatalogQuery();
     [[nodiscard]] application::EconomicDatasetCatalogQuery* economicDatasetCatalogQuery();
+    [[nodiscard]] application::MacroCalendarQuery* macroCalendarQuery();
 
 private:
     void reset();
@@ -106,6 +108,7 @@ private:
     std::unique_ptr<application::EconomicDataExplorerQuery> m_economicDataExplorerQuery;
     std::unique_ptr<application::MarketInstrumentCatalogQuery> m_marketInstrumentCatalogQuery;
     std::unique_ptr<application::EconomicDatasetCatalogQuery> m_economicDatasetCatalogQuery;
+    std::unique_ptr<application::MacroCalendarQuery> m_macroCalendarQuery;
     std::unique_ptr<storage::SqliteMarketDataStore> m_marketStore;
     std::unique_ptr<storage::SqliteCanonicalDatasetStore> m_economicStore;
     std::unique_ptr<storage::SqliteMacroEventStore> m_macroEventStore;

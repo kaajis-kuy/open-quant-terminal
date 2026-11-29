@@ -23,6 +23,7 @@ add_executable(open-quant-terminal
     src/app/AppCompositionRoot.cpp
     src/app/AppCompositionRoot.h
     src/application/DataExplorerQueries.h
+    src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
     src/application/InstrumentRepository.h
@@ -712,6 +713,7 @@ if(OQT_BUILD_TESTS)
 
     add_executable(tst_app_composition_root
         tests/tst_app_composition_root.cpp
+        src/application/MacroCalendarQuery.h
         src/app/AppCompositionRoot.cpp
         src/app/AppCompositionRoot.h
         src/core/data/MacroEvent.cpp
@@ -955,3 +957,12 @@ if(OQT_BUILD_TESTS)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
 endif()
+
+    add_executable(tst_macro_calendar_query
+        tests/tst_macro_calendar_query.cpp
+        src/application/MacroCalendarQuery.h
+        src/core/data/MacroEvent.h
+    )
+    target_link_libraries(tst_macro_calendar_query PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_macro_calendar_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_macro_calendar_query COMMAND tst_macro_calendar_query)

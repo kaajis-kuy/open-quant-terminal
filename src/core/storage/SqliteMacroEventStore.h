@@ -19,6 +19,11 @@ public:
                                       QString* errorMessage = nullptr);
     [[nodiscard]] std::optional<oqt::data::MacroEventPage> query(
         const oqt::data::MacroEventQuery& query, QString* errorMessage = nullptr) const;
+    // Returns one effective revision per provider/event identity. The as-of
+    // cutoff is applied before revision ranking; calendar filters are applied
+    // after ranking so an older matching revision cannot resurrect an event.
+    [[nodiscard]] std::optional<oqt::data::MacroEventPage> queryLatestEvents(
+        const oqt::data::MacroEventQuery& query, QString* errorMessage = nullptr) const;
 
 private:
     void close();

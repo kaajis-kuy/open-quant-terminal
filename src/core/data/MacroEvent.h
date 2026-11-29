@@ -32,6 +32,10 @@ struct MacroEventRevision {
 
 struct MacroEventQuery {
     QString providerId;
+    QString geography;
+    QString eventType;
+    std::optional<MacroEventStatus> status;
+    std::optional<QDateTime> asOfUtc;
     QDateTime fromUtc;
     QDateTime toUtc;
     qsizetype pageSize = 100;

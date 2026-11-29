@@ -33,6 +33,7 @@ void AppCompositionRoot::reset() {
     m_economicProviderCatalog = {};
     m_marketInstrumentCatalogQuery.reset();
     m_economicDatasetCatalogQuery.reset();
+    m_macroCalendarQuery.reset();
     m_marketExplorerQuery.reset();
     m_economicDataExplorerQuery.reset();
     m_blsRefresh.reset();
@@ -181,6 +182,11 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
             if (m_macroEventStore->open(&economicError)) {
                 m_macroEventIngestion = std::make_unique<services::MacroEventIngestionService>(
                     *m_macroEventStore);
+                m_macroCalendarQuery = std::make_unique<application::MacroCalendarQuery>(
+                    [store = m_macroEventStore.get()](
+                        const oqt::data::MacroEventQuery& request, QString* error) {
+                        return store->queryLatestEvents(request, error);
+                    });
             } else {
                 m_macroEventStore.reset();
             }
@@ -394,6 +400,9 @@ application::MarketInstrumentCatalogQuery* AppCompositionRoot::marketInstrumentC
 }
 application::EconomicDatasetCatalogQuery* AppCompositionRoot::economicDatasetCatalogQuery() {
     return m_economicDatasetCatalogQuery.get();
+}
+application::MacroCalendarQuery* AppCompositionRoot::macroCalendarQuery() {
+    return m_macroCalendarQuery.get();
 }
 
 } // namespace oqt::app
