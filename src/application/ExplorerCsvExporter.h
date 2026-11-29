@@ -6,6 +6,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <limits>
 #include <optional>
 
 namespace oqt::application {
@@ -25,9 +26,10 @@ public:
         QIODevice* output, ExplorerQuerySpecification specification,
         const QString& providerId, const QString& instrumentId, const QString& interval,
         const MarketPageLoader& loader, QString* errorMessage = nullptr) {
-        if (!validateOutput(output, specification, ExplorerDomain::Market, errorMessage)
-            || !loader) {
-            if (loader == nullptr) setError(errorMessage, QStringLiteral("Market export loader is unavailable"));
+        if (!validateOutput(output, specification, ExplorerDomain::Market, errorMessage))
+            return false;
+        if (!loader) {
+            setError(errorMessage, QStringLiteral("Market export loader is unavailable"));
             return false;
         }
 
@@ -86,9 +88,10 @@ public:
         QIODevice* output, ExplorerQuerySpecification specification,
         const QString& providerId, const QString& datasetId,
         const EconomicPageLoader& loader, QString* errorMessage = nullptr) {
-        if (!validateOutput(output, specification, ExplorerDomain::Economic, errorMessage)
-            || !loader) {
-            if (loader == nullptr) setError(errorMessage, QStringLiteral("Economic export loader is unavailable"));
+        if (!validateOutput(output, specification, ExplorerDomain::Economic, errorMessage))
+            return false;
+        if (!loader) {
+            setError(errorMessage, QStringLiteral("Economic export loader is unavailable"));
             return false;
         }
 
