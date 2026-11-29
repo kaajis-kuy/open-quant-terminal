@@ -122,7 +122,16 @@ void YahooClient::cancel() {
     m_deadlineTimer.stop();
     QPointer<QNetworkReply> reply = m_reply;
     m_reply = nullptr;
-    if (reply) reply->abort();
+    if (reply) {
+        YahooAttemptInfo info;
+        info.attempt = m_attemptNumber;
+        info.errorClass = QStringLiteral("cancelled");
+        info.errorMessage = QStringLiteral("Yahoo Finance request cancelled");
+        info.elapsedMs = m_attemptClock.elapsed();
+        m_diagnostics.attempts.append(info);
+        reply->abort();
+        reply->deleteLater();
+    }
     complete({}, 0, QStringLiteral("Yahoo Finance request cancelled"),
              QStringLiteral("cancelled"));
 }
