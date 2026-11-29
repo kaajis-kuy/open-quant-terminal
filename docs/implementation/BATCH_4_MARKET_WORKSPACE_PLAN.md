@@ -1,9 +1,10 @@
 # Batch 4 — Shared Research UI & Market Workspace
 
 - Date: 2026-11-29
-- Status: Source audit complete; scope proposal only. No Batch 4 implementation has started.
+- Status: Batch 4A implementation in progress; R1 reconciliation complete; exact-head CI pending.
 - Roadmap mapping: R2 — Shared research UI and market workspace.
-- Stacked planning branch: `planning/batch-4-market-workspace`.
+- Planning/audit branch: `planning/batch-4-market-workspace`.
+- Active implementation branch: `feature/batch-4a-shared-research-ui`.
 - Base: Batch 3 accepted branch head `ac127f40eb5e6b6069123950369e51ff57f85377` (documentation/acceptance sync on top of the CI-verified Batch 3 code).
 - Batch 3 PR #25 remains Draft/Open/Unmerged and must not receive Batch 4 source changes.
 
@@ -16,7 +17,7 @@ The current `docs/ROADMAP.md` defines R2 as:
 - Dashboard layout and reusable tiles.
 - Market overview, FX rates and market pulse as data coverage permits.
 
-R2 depends on stable R1 query/read models. The roadmap still labels R1 as in progress, so its exit criteria must be explicitly reconciled before R2 implementation begins.
+R2 depends on stable R1 query/read models. R1 exit criteria have now been reconciled against source, test coverage and prior exact-head CI. The roadmap and build guide are updated to mark R1 complete; Batch 4A still requires its own exact-head CI before acceptance.
 
 ## 2. Source audit — existing foundations
 
@@ -29,13 +30,13 @@ Verified at the Batch 3 branch head:
 - Catalog selectors already load stored instruments/datasets and support pagination.
 - A `RefreshTaskController` application interface exists. `AppCompositionRoot` implements market/economic refresh start and cancellation.
 - UI has independent refresh actions, cancellation, task status and indeterminate progress presentation.
-- A custom `OqtChartWidget` renders market candles and economic observations and is populated from explorer query results.
+- A custom `OqtChartWidget` previously lived privately in `MainWindow.cpp`; Batch 4A extracts it as `oqt::app::ResearchChartWidget`, a standalone presentation component that consumes canonical vectors only.
 - MainWindow tests cover explorer tabs, chart-widget presence, catalog selection/pagination, refresh start/cancel/completion/failure and independent module availability.
 
 ## 3. Confirmed gaps / limitations
 
-- `OqtChartWidget` is private to `MainWindow.cpp`; it is not yet a reusable chart component/API for dashboard tiles or future research views.
-- Existing chart tests verify widget presence, but the acceptance suite should add stronger data-to-render-model tests, empty/invalid series behavior and axis/time-range edge cases.
+- The extracted chart component now has a small observable data-state contract (`hasData`, `dataPointCount`) and dedicated tests for market bars, valid/missing economic points, mode switching and clearing.
+- Axis scaling, user-configurable time ranges and reusable table widgets are not part of this 4A extraction; keep them as explicit follow-up R2 work rather than adding speculative abstractions.
 - Catalog query APIs accept search text, but the current MainWindow catalog selectors call them with an empty search string; a user-facing search workflow is not established.
 - The UI does not yet expose a clear provider capability/coverage view for each instrument or dataset.
 - No watchlist domain model or local watchlist persistence workflow was found in the audited application/UI boundaries.
@@ -48,12 +49,15 @@ Verified at the Batch 3 branch head:
 
 Keep the work as cohesive vertical slices; do not implement all R2 features in one oversized change.
 
-### 4A — Shared research components and R1 reconciliation
-- Reconcile R1 exit criteria against the current implementation and CI evidence.
-- Correct stale build/development documentation.
-- Extract a reusable chart presentation contract/component from the MainWindow-private widget.
-- Define shared table and time-range behavior without duplicating Market/Economic query logic.
-- Add data-to-chart-model tests, range-boundary tests and UI regression coverage.
+### 4A — Shared research chart and R1 reconciliation (ACTIVE)
+- [x] Audit R1 implementation against roadmap exit criteria, source boundaries and existing tests.
+- [x] Correct stale `docs/BUILDING.md` and reconcile R1 status/implementation notes in `docs/ROADMAP.md`.
+- [x] Extract `oqt::app::ResearchChartWidget` from `MainWindow.cpp`; it accepts canonical market bars/economic observations and has no provider, storage or network dependency.
+- [x] Add chart data-state tests for empty/clear, market bars, missing/invalid economic points and mode switching.
+- [ ] Run exact-head Push and PR CI (Configure, Build, Run tests) and inspect full results.
+- [ ] Update all five Notion tracking pages with exact-head evidence and close 4A after CI passes.
+
+Non-goals for 4A: table/time-range component extraction, catalog search, provider capability discovery, watchlists, alerts, dashboards and new market data sources. Existing `ExplorerFilterPanel` remains the shared typed filter/sort component; additional abstractions should wait for a concrete second consumer.
 
 ### 4B — Instrument search and provider capability discovery
 - Add user-facing search to the existing persisted instrument/dataset catalogs.
@@ -73,7 +77,7 @@ Keep the work as cohesive vertical slices; do not implement all R2 features in o
 - Add market overview/FX/pulse only when supported by verified provider coverage and explicit source/freshness metadata.
 - Do not fabricate missing market data or imply complete global coverage.
 
-These are proposed slices, not approved implementation scope. The maintainer may narrow, reorder or defer them.
+4A is approved and in implementation. 4B–4D remain roadmap proposals and will be source-audited before their respective implementation starts.
 
 ## 5. Batch 4 constraints
 
@@ -86,15 +90,17 @@ These are proposed slices, not approved implementation scope. The maintainer may
 - Exact-head Push and PR CI must pass Configure, Build and Run tests for every accepted sub-batch.
 - X230 integrated performance profiling remains deferred until the release-candidate stage after Batch 6.
 
-## 6. Acceptance gates before implementation
+## 6. Batch 4A scope and acceptance
 
-- [ ] Maintainer confirms Batch 4 is mapped to roadmap R2.
-- [ ] R1 exit criteria are reconciled and recorded as accepted or the remaining R1 gaps are isolated.
-- [ ] Batch 4A scope and non-goals are approved before coding.
-- [ ] Source audit lists exact files/classes to reuse and avoid duplicating.
-- [ ] Unit, application, SQLite integration and Qt/UI test matrix is agreed.
-- [ ] Branch and PR boundaries remain separate from Batch 3 PR #25.
+- [x] Maintainer confirmed continuation on the R2 → 4A → 4B sequence.
+- [x] R1 exit criteria reconciled; roadmap marks R1 complete and R0 governance remains separate.
+- [x] 4A scope/non-goals recorded before source implementation.
+- [x] Source audit records existing chart, filter panel, query, catalog and refresh components to reuse.
+- [x] Test matrix includes chart state tests plus the full existing Qt/UI, provider mock HTTP, query and SQLite regression suites.
+- [x] Batch 4 implementation is isolated from Batch 3 PR #25.
+- [ ] Exact-head Push and PR CI passed and verified.
+- [ ] Five Notion pages updated with final 4A CI evidence.
 
 ## 7. Current next action
 
-The next implementation candidate is Batch 4A, but it is not started. First obtain maintainer approval of the R2 mapping and Batch 4A boundary.
+Complete exact-head CI for `feature/batch-4a-shared-research-ui`. If both Push and PR Configure/Build/Run tests pass, record Batch 4A accepted and proceed to a separate 4B source audit for user-facing catalog search and provider capability/coverage display.
