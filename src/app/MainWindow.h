@@ -52,6 +52,8 @@ private:
     void loadEconomicDataset();
     void loadMarketTablePage(qint64 offset);
     void loadEconomicTablePage(qint64 offset);
+    void exportMarketCsv();
+    void exportEconomicCsv();
     void loadCatalogSelectors();
     void loadMarketCatalogPage(qint64 offset);
     void loadEconomicCatalogPage(qint64 offset);
@@ -100,6 +102,10 @@ private:
     OqtChartWidget* m_marketChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_marketActiveSpecification;
+    QString m_marketActiveProvider;
+    QString m_marketActiveInstrument;
+    QString m_marketActiveInterval;
+    bool m_marketHasLoadedQuery = false;
 
     QComboBox* m_economicCatalogSelector = nullptr;
     QPushButton* m_economicCatalogPrevious = nullptr;
@@ -119,4 +125,7 @@ private:
     OqtChartWidget* m_economicChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_economicFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_economicActiveSpecification;
+    QString m_economicActiveProvider;
+    QString m_economicActiveDataset;
+    bool m_economicHasLoadedQuery = false;
 };
