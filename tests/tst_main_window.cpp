@@ -690,10 +690,19 @@ private slots:
         QVERIFY(market->isColumnHidden(0));
         QVERIFY(!economic->isColumnHidden(0));
         marketSecond->setChecked(false);
-        QVERIFY(!market->isColumnHidden(1)); // Last visible column cannot be hidden.
+        for (int column = 2; column < market->columnCount() - 1; ++column) {
+            auto* action = market->findChild<QAction*>(
+                QStringLiteral("marketDataTableColumnVisibleAction%1").arg(column));
+            QVERIFY(action != nullptr);
+            action->setChecked(false);
+        }
+        auto* lastColumn = market->findChild<QAction*>(
+            QStringLiteral("marketDataTableColumnVisibleAction%1").arg(market->columnCount() - 1));
+        QVERIFY(lastColumn != nullptr);
+        lastColumn->setChecked(false);
+        QVERIFY(!market->isColumnHidden(market->columnCount() - 1)); // Last visible column is protected.
         marketFirst->setChecked(true);
-        marketSecond->setChecked(false);
-        QVERIFY(market->isColumnHidden(1));
+        QVERIFY(!market->isColumnHidden(0));
         QVERIFY(!economic->isColumnHidden(0));
 
         market->setRowCount(4);
