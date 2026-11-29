@@ -787,6 +787,103 @@ private slots:
         QVERIFY(window.findChild<QPushButton*>("macroCalendarPersistButton") == nullptr);
     }
 
+    void macroCalendarValidatesFiltersPagesAndReportsErrors() {
+        int calls = 0;
+        bool failQuery = false;
+        oqt::data::MacroEventQuery lastRequest;
+        oqt::application::MacroCalendarQuery calendarQuery(
+            [&calls, &failQuery, &lastRequest](
+                const oqt::data::MacroEventQuery& request, QString* error)
+                -> std::optional<oqt::data::MacroEventPage> {
+                ++calls;
+                lastRequest = request;
+                if (failQuery) {
+                    if (error) *error = QStringLiteral("fixture database failure");
+                    return std::nullopt;
+                }
+                oqt::data::MacroEventPage page;
+                page.pageSize = request.pageSize;
+                page.offset = request.offset;
+                page.hasMore = request.offset == 0;
+                oqt::data::MacroEventRevision event;
+                event.providerId = QStringLiteral("fixture");
+                event.eventId = QStringLiteral("event-%1").arg(request.offset);
+                event.revisionId = QStringLiteral("r1");
+                event.eventType = QStringLiteral("inflation");
+                event.geography = QStringLiteral("US");
+                event.scheduledAt = QDateTime::fromString(
+                    QStringLiteral("2026-12-10T13:30:00Z"), Qt::ISODate);
+                event.timeZoneId = QStringLiteral("America/New_York");
+                event.status = oqt::data::MacroEventStatus::Scheduled;
+                event.revisedAt = QDateTime::fromString(
+                    QStringLiteral("2026-11-30T12:00:00Z"), Qt::ISODate);
+                page.events.append(event);
+                return page;
+            });
+        MainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr, &calendarQuery);
+        auto* from = window.findChild<QDateEdit*>("macroCalendarFromDate");
+        auto* to = window.findChild<QDateEdit*>("macroCalendarToDate");
+        auto* provider = window.findChild<QLineEdit*>("macroCalendarProviderFilter");
+        auto* geography = window.findChild<QLineEdit*>("macroCalendarGeographyFilter");
+        auto* eventType = window.findChild<QLineEdit*>("macroCalendarEventTypeFilter");
+        auto* status = window.findChild<QComboBox*>("macroCalendarStatusFilter");
+        auto* apply = window.findChild<QPushButton*>("macroCalendarApplyButton");
+        auto* next = window.findChild<QPushButton*>("macroCalendarNextButton");
+        auto* previous = window.findChild<QPushButton*>("macroCalendarPreviousButton");
+        auto* summary = window.findChild<QLabel*>("macroCalendarSummary");
+        auto* table = window.findChild<QTableWidget*>("macroCalendarTable");
+        QVERIFY(from && to && provider && geography && eventType && status);
+        QVERIFY(apply && next && previous && summary && table);
+
+        QCOMPARE(calls, 1);
+        QCOMPARE(table->rowCount(), 1);
+        QCOMPARE(table->item(0, 7)->text(), QStringLiteral("—"));
+        QVERIFY(next->isEnabled());
+        QVERIFY(!previous->isEnabled());
+
+        provider->setText(QStringLiteral(" fixture "));
+        geography->setText(QStringLiteral(" US "));
+        eventType->setText(QStringLiteral(" inflation "));
+        status->setCurrentIndex(status->findData(
+            static_cast<int>(oqt::data::MacroEventStatus::Scheduled)));
+        apply->click();
+        QCOMPARE(calls, 2);
+        QCOMPARE(lastRequest.providerId, QStringLiteral("fixture"));
+        QCOMPARE(lastRequest.geography, QStringLiteral("US"));
+        QCOMPARE(lastRequest.eventType, QStringLiteral("inflation"));
+        QVERIFY(lastRequest.status.has_value());
+        QCOMPARE(*lastRequest.status, oqt::data::MacroEventStatus::Scheduled);
+        QVERIFY(lastRequest.fromUtc.timeSpec() == Qt::UTC);
+        QVERIFY(lastRequest.toUtc.timeSpec() == Qt::UTC);
+
+        next->click();
+        QCOMPARE(calls, 3);
+        QCOMPARE(lastRequest.offset, qint64(100));
+        QVERIFY(!next->isEnabled());
+        QVERIFY(previous->isEnabled());
+        previous->click();
+        QCOMPARE(calls, 4);
+        QCOMPARE(lastRequest.offset, qint64(0));
+
+        const int callsBeforeInvalidRange = calls;
+        from->setDate(QDate(2026, 12, 20));
+        to->setDate(QDate(2026, 12, 10));
+        apply->click();
+        QCOMPARE(calls, callsBeforeInvalidRange);
+        QVERIFY(summary->text().contains(QStringLiteral("Invalid date range")));
+        QVERIFY(!next->isEnabled());
+        QVERIFY(!previous->isEnabled());
+
+        from->setDate(QDate(2026, 12, 1));
+        to->setDate(QDate(2026, 12, 31));
+        failQuery = true;
+        apply->click();
+        QCOMPARE(calls, callsBeforeInvalidRange + 1);
+        QVERIFY(summary->text().contains(QStringLiteral("fixture database failure")));
+        QCOMPARE(window.findChild<QLabel*>("macroCalendarPageLabel")->text(),
+                 QStringLiteral("Unavailable"));
+    }
+
     void window_starts_in_ready_state() {
         MainWindow window;
 
