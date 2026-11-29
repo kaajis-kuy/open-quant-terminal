@@ -1,6 +1,7 @@
 #include "core/storage/ExplorerSqlQueryBuilder.h"
 
 #include <QDate>
+#include <algorithm>
 #include <QDateTime>
 #include <QStringList>
 
