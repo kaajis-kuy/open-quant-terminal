@@ -1,6 +1,8 @@
 #include "application/ExplorerQuerySpecification.h"
 
-#include <QtTest>\n\n#include <limits>
+#include <QtTest>
+
+#include <limits>
 
 using namespace oqt::application;
 
