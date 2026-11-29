@@ -332,8 +332,7 @@ bool SqliteCanonicalDatasetStore::upsertDataset(
 
     QSqlQuery observation(m_database);
     observation.prepare(QStringLiteral(
-        "INSERT INTO economic_observations(provider_id,dataset_id,series_id,period,value,unit,"
-        "realtime_start,realtime_end,value,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,"
+        "INSERT INTO economic_observations(provider_id,dataset_id,series_id,period,realtime_start,realtime_end,value,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,"
         "scale_multiplier,denominator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(provider_id,dataset_id,series_id,period,unit,frequency,geography,"
         "seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator,realtime_start,realtime_end) "
