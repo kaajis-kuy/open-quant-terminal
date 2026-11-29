@@ -26,6 +26,8 @@ add_executable(open-quant-terminal
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
     src/application/InstrumentRepository.h
+    src/application/ProviderCatalog.h
+    src/application/MarketDataProviderPort.h
     src/application/RefreshTaskController.h
     src/core/data/CatalogData.h
     src/app/MainWindow.cpp
@@ -742,6 +744,19 @@ if(OQT_BUILD_TESTS)
     )
     add_test(NAME tst_explorer_store_query_execution
              COMMAND tst_explorer_store_query_execution)
+
+    add_executable(tst_provider_catalog_and_port
+        tests/tst_provider_catalog_and_port.cpp
+        src/application/ProviderCatalog.h
+        src/application/MarketDataProviderPort.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_provider_catalog_and_port PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_provider_catalog_and_port PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_provider_catalog_and_port COMMAND tst_provider_catalog_and_port)
 
     add_executable(tst_instrument_master
         tests/tst_instrument_master.cpp
