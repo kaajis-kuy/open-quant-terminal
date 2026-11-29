@@ -2,13 +2,22 @@
 
 #include "core/data/MarketData.h"
 #include "core/data/CatalogData.h"
+#include "application/ExplorerQuerySpecification.h"
 
 #include <QSqlDatabase>
 #include <QString>
 
 #include <optional>
+#include <QVector>
 
 namespace oqt::storage {
+
+struct ExplorerMarketQueryPage {
+    QVector<oqt::data::CanonicalMarketBar> bars;
+    bool hasMore = false;
+    qint64 offset = 0;
+    qsizetype pageSize = 0;
+};
 
 struct CanonicalMarketSeriesPage {
     oqt::data::CanonicalMarketSeries series;
@@ -48,6 +57,12 @@ public:
     [[nodiscard]] std::optional<CanonicalMarketSeriesPage> loadSeriesPage(
         const QString& providerId, const QString& instrumentId, const QString& interval,
         qsizetype pageSize, qint64 offset = 0, QString* errorMessage = nullptr) const;
+    // Executes typed filters/sorts against one persisted instrument series.
+    [[nodiscard]] std::optional<ExplorerMarketQueryPage> querySeries(
+        const QString& providerId, const QString& instrumentId, const QString& interval,
+        const oqt::application::ExplorerQuerySpecification& specification,
+        QString* errorMessage = nullptr) const;
+
     // Returns bars in the half-open UTC interval [startInclusive, endExclusive).
     [[nodiscard]] std::optional<oqt::data::CanonicalMarketSeries> loadSeriesRange(
         const QString& providerId,
