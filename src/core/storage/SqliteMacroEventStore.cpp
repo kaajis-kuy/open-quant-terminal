@@ -73,7 +73,7 @@ bool SqliteMacroEventStore::upsertRevision(
     query.addBindValue(event.revisionId); query.addBindValue(event.sourceUrl);
     query.addBindValue(event.eventType); query.addBindValue(event.geography);
     query.addBindValue(isoUtc(event.scheduledAt)); query.addBindValue(event.timeZoneId);
-    query.addBindValue(event.actualReleaseAt.has_value() ? isoUtc(*event.actualReleaseAt) : QString());
+    query.addBindValue(event.actualReleaseAt.has_value() ? isoUtc(*event.actualReleaseAt) : QStringLiteral(""));
     const auto bindOptional = [&query](const std::optional<double>& value) {
         query.addBindValue(value.has_value() ? QVariant(*value) : QVariant());
     };
