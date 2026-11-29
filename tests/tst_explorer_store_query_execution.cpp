@@ -167,6 +167,10 @@ private slots:
         auto escapedEconomicSource = economicFixture();
         escapedEconomicSource.providerId = QStringLiteral("slash\\provider");
         escapedEconomicSource.datasetId = QStringLiteral("dataset.backslash");
+        for (auto &observation : escapedEconomicSource.observations) {
+            observation.providerId = escapedEconomicSource.providerId;
+            observation.datasetId = escapedEconomicSource.datasetId;
+        }
         QVERIFY2(economic.upsertDataset(escapedEconomicSource, nullptr, &error), qPrintable(error));
         const auto economicBackslash = economic.loadDatasetCatalog(QStringLiteral("\\"), 10, 0, &error);
         QVERIFY2(economicBackslash.has_value(), qPrintable(error));
