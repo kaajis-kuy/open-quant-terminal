@@ -50,6 +50,12 @@ QStringList CanonicalObservation::validate() const {
     if (!period.isValid()) {
         errors.append(QStringLiteral("period must be a valid date"));
     }
+    if (realtimeStart.isValid() != realtimeEnd.isValid()) {
+        errors.append(QStringLiteral("realtimeStart and realtimeEnd must both be valid or both be unknown"));
+    }
+    if (realtimeStart.isValid() && realtimeStart > realtimeEnd) {
+        errors.append(QStringLiteral("realtimeStart cannot be after realtimeEnd"));
+    }
     if (unit.trimmed().isEmpty()) {
         errors.append(QStringLiteral("unit is required"));
     }

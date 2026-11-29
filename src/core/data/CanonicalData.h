@@ -49,6 +49,9 @@ struct CanonicalObservation {
     QString datasetId;
     QString seriesId;
     QDate period;
+    // Invalid dates indicate a legacy observation with unknown vintage.
+    QDate realtimeStart;
+    QDate realtimeEnd;
     std::optional<double> value;
     QString unit;
     QString frequency;

@@ -54,6 +54,11 @@ public:
         const QString& providerId,
         const QString& datasetId,
         QString* errorMessage = nullptr) const;
+    // Selects the revision whose inclusive real-time interval contains asOf.
+    // Unknown-vintage legacy rows are fallback candidates only.
+    [[nodiscard]] std::optional<oqt::data::CanonicalDataset> loadDatasetAsOf(
+        const QString& providerId, const QString& datasetId, const QDate& asOf,
+        QString* errorMessage = nullptr) const;
     // Returns one deterministic SQL page ordered by series, period and key fields.
     [[nodiscard]] std::optional<CanonicalDatasetPage> loadDatasetPage(
         const QString& providerId, const QString& datasetId,

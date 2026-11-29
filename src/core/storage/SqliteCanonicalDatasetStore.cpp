@@ -311,10 +311,11 @@ bool SqliteCanonicalDatasetStore::upsertDataset(
     QSqlQuery metadata(m_database);
     metadata.prepare(QStringLiteral(
         "INSERT INTO economic_datasets(provider_id,dataset_id,schema_version,source_url,"
-        "attribution_id,retrieved_at,quality_status,is_partial,is_truncated,missing_value_counts,"
-        "warnings,next_page_cursor) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) "
+        "attribution_id,provider_release,provider_vintage,retrieved_at,quality_status,is_partial,"
+        "is_truncated,missing_value_counts,warnings,next_page_cursor) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(provider_id,dataset_id) DO UPDATE SET schema_version=excluded.schema_version,"
         "source_url=excluded.source_url,attribution_id=excluded.attribution_id,"
+        "provider_release=excluded.provider_release,provider_vintage=excluded.provider_vintage,"
         "retrieved_at=excluded.retrieved_at,quality_status=excluded.quality_status,"
         "is_partial=excluded.is_partial,is_truncated=excluded.is_truncated,"
         "missing_value_counts=excluded.missing_value_counts,warnings=excluded.warnings,"
@@ -324,6 +325,8 @@ bool SqliteCanonicalDatasetStore::upsertDataset(
     metadata.addBindValue(dataset.schemaVersion);
     metadata.addBindValue(nonNullText(dataset.provenance.sourceUrl));
     metadata.addBindValue(nonNullText(dataset.provenance.attributionId));
+    metadata.addBindValue(nonNullText(dataset.provenance.providerRelease));
+    metadata.addBindValue(nonNullText(dataset.provenance.providerVintage));
     metadata.addBindValue(utcIso(dataset.provenance.retrievedAt));
     metadata.addBindValue(static_cast<int>(dataset.quality.status));
     metadata.addBindValue(dataset.quality.isPartial ? 1 : 0);
@@ -344,27 +347,29 @@ bool SqliteCanonicalDatasetStore::upsertDataset(
     QSqlQuery observation(m_database);
     observation.prepare(QStringLiteral(
         "INSERT INTO economic_observations(provider_id,dataset_id,series_id,period,value,unit,"
-        "frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,"
-        "scale_multiplier,denominator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "realtime_start,realtime_end,value,unit,frequency,geography,seasonal_adjustment,measure_type,currency,base_currency,quote_currency,"
+        "scale_multiplier,denominator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(provider_id,dataset_id,series_id,period,unit,frequency,geography,"
-        "seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator) "
+        "seasonal_adjustment,measure_type,currency,base_currency,quote_currency,denominator,realtime_start,realtime_end) "
         "DO UPDATE SET value=excluded.value,scale_multiplier=excluded.scale_multiplier"));
     for (const auto& item : dataset.observations) {
         observation.bindValue(0, item.providerId);
         observation.bindValue(1, item.datasetId);
         observation.bindValue(2, item.seriesId);
         observation.bindValue(3, item.period.toString(Qt::ISODate));
-        observation.bindValue(4, item.value.has_value() ? QVariant(*item.value) : QVariant());
-        observation.bindValue(5, item.unit);
-        observation.bindValue(6, nonNullText(item.frequency));
-        observation.bindValue(7, nonNullText(item.geography));
-        observation.bindValue(8, nonNullText(item.seasonalAdjustment));
-        observation.bindValue(9, nonNullText(item.measureType));
-        observation.bindValue(10, nonNullText(item.currency));
-        observation.bindValue(11, nonNullText(item.baseCurrency));
-        observation.bindValue(12, nonNullText(item.quoteCurrency));
-        observation.bindValue(13, item.scaleMultiplier);
-        observation.bindValue(14, nonNullText(item.denominator));
+        observation.bindValue(4, item.realtimeStart.isValid() ? item.realtimeStart.toString(Qt::ISODate) : QStringLiteral(""));
+        observation.bindValue(5, item.realtimeEnd.isValid() ? item.realtimeEnd.toString(Qt::ISODate) : QStringLiteral(""));
+        observation.bindValue(6, item.value.has_value() ? QVariant(*item.value) : QVariant());
+        observation.bindValue(7, item.unit);
+        observation.bindValue(8, nonNullText(item.frequency));
+        observation.bindValue(9, nonNullText(item.geography));
+        observation.bindValue(10, nonNullText(item.seasonalAdjustment));
+        observation.bindValue(11, nonNullText(item.measureType));
+        observation.bindValue(12, nonNullText(item.currency));
+        observation.bindValue(13, nonNullText(item.baseCurrency));
+        observation.bindValue(14, nonNullText(item.quoteCurrency));
+        observation.bindValue(15, item.scaleMultiplier);
+        observation.bindValue(16, nonNullText(item.denominator));
         if (!observation.exec()) {
             setError(errorMessage, sqlError(observation));
             m_database.rollback();
@@ -554,7 +559,7 @@ std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadData
     }
     QSqlQuery metadata(m_database);
     metadata.prepare(QStringLiteral(
-        "SELECT schema_version,source_url,attribution_id,retrieved_at,quality_status,is_partial,"
+        "SELECT schema_version,source_url,attribution_id,provider_release,provider_vintage,retrieved_at,quality_status,is_partial,"
         "is_truncated,missing_value_counts,warnings,next_page_cursor FROM economic_datasets "
         "WHERE provider_id=? AND dataset_id=?"));
     metadata.addBindValue(providerId);
@@ -571,22 +576,24 @@ std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadData
     dataset.schemaVersion = metadata.value(0).toString();
     dataset.provenance.sourceUrl = metadata.value(1).toString();
     dataset.provenance.attributionId = metadata.value(2).toString();
-    dataset.provenance.retrievedAt = QDateTime::fromString(metadata.value(3).toString(), Qt::ISODateWithMs);
-    dataset.quality.status = static_cast<oqt::data::DataStatus>(metadata.value(4).toInt());
-    dataset.quality.isPartial = metadata.value(5).toBool();
-    dataset.quality.isTruncated = metadata.value(6).toBool();
-    const auto missing = QJsonDocument::fromJson(metadata.value(7).toString().toUtf8()).object();
+    dataset.provenance.providerRelease = metadata.value(3).toString();
+    dataset.provenance.providerVintage = metadata.value(4).toString();
+    dataset.provenance.retrievedAt = QDateTime::fromString(metadata.value(5).toString(), Qt::ISODateWithMs);
+    dataset.quality.status = static_cast<oqt::data::DataStatus>(metadata.value(6).toInt());
+    dataset.quality.isPartial = metadata.value(7).toBool();
+    dataset.quality.isTruncated = metadata.value(8).toBool();
+    const auto missing = QJsonDocument::fromJson(metadata.value(9).toString().toUtf8()).object();
     for (auto it = missing.begin(); it != missing.end(); ++it)
         dataset.quality.missingValueCounts.insert(it.key(), static_cast<qsizetype>(it.value().toDouble()));
-    const auto warnings = QJsonDocument::fromJson(metadata.value(8).toString().toUtf8()).array();
+    const auto warnings = QJsonDocument::fromJson(metadata.value(10).toString().toUtf8()).array();
     for (const auto& warning : warnings)
         if (warning.isString()) dataset.quality.warnings.append(warning.toString());
-    dataset.quality.nextPageCursor = metadata.value(9).toString();
+    dataset.quality.nextPageCursor = metadata.value(11).toString();
     metadata.finish();
 
     QSqlQuery observations(m_database);
     QString observationsSql = QStringLiteral(
-        "SELECT series_id,period,value,unit,frequency,geography,seasonal_adjustment,measure_type,"
+        "SELECT series_id,period,realtime_start,realtime_end,value,unit,frequency,geography,seasonal_adjustment,measure_type,"
         "currency,base_currency,quote_currency,scale_multiplier,denominator "
         "FROM economic_observations WHERE provider_id=? AND dataset_id=? "
         "ORDER BY series_id DESC,period DESC,unit DESC,frequency DESC,geography DESC,"
@@ -610,17 +617,19 @@ std::optional<oqt::data::CanonicalDataset> SqliteCanonicalDatasetStore::loadData
         item.datasetId = datasetId;
         item.seriesId = observations.value(0).toString();
         item.period = QDate::fromString(observations.value(1).toString(), Qt::ISODate);
-        if (!observations.isNull(2)) item.value = observations.value(2).toDouble();
-        item.unit = observations.value(3).toString();
-        item.frequency = observations.value(4).toString();
-        item.geography = observations.value(5).toString();
-        item.seasonalAdjustment = observations.value(6).toString();
-        item.measureType = observations.value(7).toString();
-        item.currency = observations.value(8).toString();
-        item.baseCurrency = observations.value(9).toString();
-        item.quoteCurrency = observations.value(10).toString();
-        item.scaleMultiplier = observations.value(11).toDouble();
-        item.denominator = observations.value(12).toString();
+        item.realtimeStart = QDate::fromString(observations.value(2).toString(), Qt::ISODate);
+        item.realtimeEnd = QDate::fromString(observations.value(3).toString(), Qt::ISODate);
+        if (!observations.isNull(4)) item.value = observations.value(4).toDouble();
+        item.unit = observations.value(5).toString();
+        item.frequency = observations.value(6).toString();
+        item.geography = observations.value(7).toString();
+        item.seasonalAdjustment = observations.value(8).toString();
+        item.measureType = observations.value(9).toString();
+        item.currency = observations.value(10).toString();
+        item.baseCurrency = observations.value(11).toString();
+        item.quoteCurrency = observations.value(12).toString();
+        item.scaleMultiplier = observations.value(13).toDouble();
+        item.denominator = observations.value(14).toString();
         dataset.observations.append(std::move(item));
     }
     if (!observations.lastError().text().isEmpty()) {
