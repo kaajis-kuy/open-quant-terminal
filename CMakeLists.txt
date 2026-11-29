@@ -81,6 +81,10 @@ add_executable(open-quant-terminal
     src/core/providers/FredPipeline.h
     src/core/providers/FredEconomicDataProvider.cpp
     src/core/providers/FredEconomicDataProvider.h
+    src/core/providers/BlsAdapter.cpp
+    src/core/providers/BlsAdapter.h
+    src/core/providers/BlsEconomicDataProvider.cpp
+    src/core/providers/BlsEconomicDataProvider.h
 )
 
 target_link_libraries(open-quant-terminal
@@ -347,6 +351,56 @@ if(OQT_BUILD_TESTS)
 
     add_test(NAME tst_fred_adapter COMMAND tst_fred_adapter)
 
+    add_executable(tst_bls_adapter
+        tests/tst_bls_adapter.cpp
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+
+    target_link_libraries(tst_bls_adapter
+        PRIVATE
+            Qt6::Test
+            Qt6::Core
+    )
+
+    target_include_directories(tst_bls_adapter
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+
+    add_test(NAME tst_bls_adapter COMMAND tst_bls_adapter)
+
+    add_executable(tst_bls_economic_data_provider
+        tests/tst_bls_economic_data_provider.cpp
+        src/core/providers/BlsEconomicDataProvider.cpp
+        src/core/providers/BlsEconomicDataProvider.h
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/ProviderAdapter.cpp
+        src/core/providers/ProviderAdapter.h
+        src/core/providers/ProviderResponse.cpp
+        src/core/providers/ProviderResponse.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+    )
+    target_link_libraries(tst_bls_economic_data_provider
+        PRIVATE Qt6::Test Qt6::Core Qt6::Network
+    )
+    target_include_directories(tst_bls_economic_data_provider
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(NAME tst_bls_economic_data_provider COMMAND tst_bls_economic_data_provider)
+
     add_executable(tst_yahoo_finance_adapter
         tests/tst_yahoo_finance_adapter.cpp
         src/core/providers/YahooFinanceAdapter.cpp
@@ -498,6 +552,10 @@ if(OQT_BUILD_TESTS)
         src/core/providers/FredPipeline.h
         src/core/providers/FredEconomicDataProvider.cpp
         src/core/providers/FredEconomicDataProvider.h
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/BlsEconomicDataProvider.cpp
+        src/core/providers/BlsEconomicDataProvider.h
         src/core/services/ProviderNormalizationService.cpp
         src/core/services/ProviderNormalizationService.h
         src/core/providers/FredClient.cpp
@@ -677,6 +735,10 @@ if(OQT_BUILD_TESTS)
         src/core/providers/FredPipeline.h
         src/core/providers/FredEconomicDataProvider.cpp
         src/core/providers/FredEconomicDataProvider.h
+        src/core/providers/BlsAdapter.cpp
+        src/core/providers/BlsAdapter.h
+        src/core/providers/BlsEconomicDataProvider.cpp
+        src/core/providers/BlsEconomicDataProvider.h
         src/core/providers/FredClient.cpp
         src/core/providers/FredClient.h
         src/core/providers/FredRequestBuilder.cpp

@@ -188,6 +188,11 @@ private slots:
         QVERIFY(composition.marketDatabasePath() != composition.economicDatabasePath());
         QVERIFY(composition.marketRefreshService() != nullptr);
         QVERIFY(composition.economicRefreshService() != nullptr);
+        const auto* bls = composition.economicProviderCatalog().provider(QStringLiteral("bls"));
+        QVERIFY(bls != nullptr);
+        QCOMPARE(bls->authentication, oqt::application::EconomicProviderAuthentication::None);
+        QVERIFY(!bls->capabilities.supportsVintages);
+        QVERIFY(!bls->capabilities.supportsDatasetDiscovery);
         QVERIFY(composition.marketExplorerQuery() != nullptr);
         QVERIFY(composition.economicDataExplorerQuery() != nullptr);
         QVERIFY(composition.marketInstrumentCatalogQuery() != nullptr);

@@ -35,9 +35,11 @@ void AppCompositionRoot::reset() {
     m_economicDatasetCatalogQuery.reset();
     m_marketExplorerQuery.reset();
     m_economicDataExplorerQuery.reset();
+    m_blsRefresh.reset();
     m_fredRefresh.reset();
     m_marketRefresh.reset();
     m_yahooProvider.reset();
+    m_blsEconomicProvider.reset();
     m_fredEconomicProvider.reset();
     m_fredPipeline.reset();
     m_yahooPipeline.reset();
@@ -177,6 +179,27 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
                 *m_fredPipeline, [] { return qEnvironmentVariable("OQT_FRED_API_KEY").trimmed(); });
             m_fredRefresh = std::make_unique<services::FredEconomicRefreshService>(
                 *m_fredEconomicProvider, *m_economicIngestion);
+            m_blsEconomicProvider = std::make_unique<providers::BlsEconomicDataProvider>();
+            m_blsRefresh = std::make_unique<services::FredEconomicRefreshService>(
+                *m_blsEconomicProvider, *m_economicIngestion);
+            application::EconomicProviderDescriptor bls;
+            bls.providerId = QStringLiteral("bls");
+            bls.displayName = QStringLiteral("U.S. Bureau of Labor Statistics");
+            bls.attribution = QStringLiteral(
+                "U.S. Bureau of Labor Statistics; cite retrieval date and include the BLS data disclaimer");
+            bls.termsUrl = QStringLiteral("https://www.bls.gov/developers/termsOfService.htm");
+            bls.authentication = application::EconomicProviderAuthentication::None;
+            bls.availability = application::EconomicProviderAvailability::Enabled;
+            bls.capabilities.operations = {QStringLiteral("observations.fetch")};
+            bls.capabilities.frequencies = {QStringLiteral("monthly")};
+            bls.capabilities.supportsDateRanges = true;
+            bls.capabilities.supportsVintages = false;
+            bls.capabilities.supportsDatasetDiscovery = false;
+            QString blsCatalogError;
+            m_economicProviderCatalog.registerProvider(std::move(bls), &blsCatalogError);
+            connect(m_blsRefresh.get(),
+                    &services::FredEconomicRefreshService::finished,
+                    this, &application::RefreshTaskController::economicRefreshFinished);
             application::EconomicProviderDescriptor fred;
             fred.providerId = QStringLiteral("fred");
             fred.displayName = QStringLiteral("Federal Reserve Economic Data");
@@ -237,6 +260,28 @@ const ModuleStartupStatus& AppCompositionRoot::economicStatus() const { return m
 QString AppCompositionRoot::marketDatabasePath() const { return m_marketDatabasePath; }
 QString AppCompositionRoot::economicDatabasePath() const { return m_economicDatabasePath; }
 
+bool AppCompositionRoot::refreshEconomicObservations(
+    application::EconomicObservationFetchRequest request, QString* errorMessage) {
+    if (!m_economicStatus.available) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic data module is unavailable");
+        return false;
+    }
+    services::FredEconomicRefreshService* refresh = nullptr;
+    if (request.providerId == QStringLiteral("bls")) refresh = m_blsRefresh.get();
+    else if (request.providerId == QStringLiteral("fred")) refresh = m_fredRefresh.get();
+    if (!refresh) {
+        if (errorMessage) *errorMessage = QStringLiteral("Economic provider is not registered for refresh");
+        return false;
+    }
+    const bool started = refresh->refresh(std::move(request));
+    if (!started && errorMessage) {
+        *errorMessage = QStringLiteral("Economic observation refresh could not be started");
+    } else if (errorMessage) {
+        errorMessage->clear();
+    }
+    return started;
+}
+
 bool AppCompositionRoot::refreshEconomicData(
     providers::FredObservationRequest request, QString datasetId, QString requestId,
     QString* errorMessage, int maxPages) {
@@ -296,7 +341,7 @@ bool AppCompositionRoot::startEconomicRefresh(
 }
 
 void AppCompositionRoot::cancelMarketRefresh() { if (m_marketRefresh) m_marketRefresh->cancel(); }
-void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); }
+void AppCompositionRoot::cancelEconomicRefresh() { if (m_fredRefresh) m_fredRefresh->cancel(); if (m_blsRefresh) m_blsRefresh->cancel(); }
 
 services::MarketDataRefreshService* AppCompositionRoot::marketRefreshService() {
     return m_marketRefresh.get();

@@ -5,6 +5,7 @@
 #include "application/RefreshTaskController.h"
 #include "core/providers/FredPipeline.h"
 #include "core/providers/FredEconomicDataProvider.h"
+#include "core/providers/BlsEconomicDataProvider.h"
 #include "core/providers/YahooPipeline.h"
 #include "core/providers/YahooMarketDataProvider.h"
 #include "application/ProviderCatalog.h"
@@ -57,6 +58,10 @@ public:
 
     // Reads OQT_FRED_API_KEY only when a refresh is requested. The key is not
     // retained by this object, persisted, or included in application diagnostics.
+    [[nodiscard]] bool refreshEconomicObservations(
+        oqt::application::EconomicObservationFetchRequest request,
+        QString* errorMessage = nullptr);
+
     [[nodiscard]] bool refreshEconomicData(
         oqt::providers::FredObservationRequest request,
         QString datasetId,
@@ -104,8 +109,10 @@ private:
     std::unique_ptr<providers::YahooMarketDataProvider> m_yahooProvider;
     std::unique_ptr<providers::FredPipeline> m_fredPipeline;
     std::unique_ptr<providers::FredEconomicDataProvider> m_fredEconomicProvider;
+    std::unique_ptr<providers::BlsEconomicDataProvider> m_blsEconomicProvider;
     std::unique_ptr<services::MarketDataRefreshService> m_marketRefresh;
     std::unique_ptr<services::FredEconomicRefreshService> m_fredRefresh;
+    std::unique_ptr<services::FredEconomicRefreshService> m_blsRefresh;
 };
 
 } // namespace oqt::app
