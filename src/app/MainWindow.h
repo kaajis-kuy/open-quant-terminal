@@ -21,6 +21,7 @@ class QTableWidget;
 class QPushButton;
 class QProgressBar;
 class OqtChartWidget;
+namespace oqt::app { class ExplorerFilterPanel; }
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -95,6 +96,7 @@ private:
     bool m_marketTableHasMore = false;
     QLabel* m_marketSummary = nullptr;
     OqtChartWidget* m_marketChart = nullptr;
+    oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
 
     QComboBox* m_economicCatalogSelector = nullptr;
     QPushButton* m_economicCatalogPrevious = nullptr;
@@ -112,4 +114,5 @@ private:
     bool m_economicTableHasMore = false;
     QLabel* m_economicSummary = nullptr;
     OqtChartWidget* m_economicChart = nullptr;
+    oqt::app::ExplorerFilterPanel* m_economicFilterPanel = nullptr;
 };
