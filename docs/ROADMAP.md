@@ -1,7 +1,7 @@
 # OQT Development Roadmap — Full-Feature Baseline
 
 - Date: 2026-11-28
-- Status: Architecture approved; R1 implementation in progress.
+- Status: R1 implementation completed and accepted 2026-11-29; R2 Batch 4A in progress.
 - Baseline: main `726cd6892638d6282b6c0aa135081056bde8f1e8`.
 - Product rule: full-feature edition first; Lite Edition follows after the baseline is stable and measured.
 
@@ -27,14 +27,14 @@
 Exit criteria: license/policy decisions documented; workflow and docs match actual repository; no source-code implementation required for the policy decisions.
 
 ### R1 — Application query boundary and first research workflows
-**Priority: P1 / IN PROGRESS — architecture approved 2026-11-28**
-- Add application-level query/use-case boundary for existing market and economic read methods.
-- Add instrument/dataset selection model and bounded query requests.
-- Expose refresh service state, progress, cancellation and errors to application layer.
-- Add a basic navigable shell and feature entry points.
-- Implement Market Explorer (OHLCV chart + table + source/freshness/status).
-- Implement Economic Data Explorer (series metadata + observations chart/table + quality state).
-- Use mock HTTP and temporary SQLite for deterministic end-to-end tests.
+**Priority: P1 / COMPLETED — implementation and acceptance verified 2026-11-29**
+- [x] Add application-level query/use-case boundaries for existing market and economic read methods.
+- [x] Add stored instrument/dataset selection and bounded query requests with deterministic paging.
+- [x] Expose refresh task start, status, cancellation and errors through the application boundary.
+- [x] Add the navigable Qt shell and Market Explorer, Economic Data Explorer and Macro Calendar entry points.
+- [x] Deliver Market Explorer with OHLCV chart/table, typed filters/sorts, source/retrieval/quality metadata, CSV export and refresh/cancel controls.
+- [x] Deliver Economic Data Explorer with dataset metadata, observation chart/table, typed filters/sorts, source/retrieval/quality metadata, CSV export and refresh/cancel controls.
+- [x] Verify provider clients with local mock HTTP servers and persistence/query workflows with deterministic fixtures and temporary SQLite databases.
 
 Exit criteria:
 - A user can select a supported symbol/series, load persisted data, refresh when configured, cancel a request, and see provenance/quality.
@@ -149,12 +149,7 @@ Exit criteria: measured resource targets and a documented compatibility matrix.
 
 ## First implementation slice recommendation
 
-R1 is authorized. Deliver it in reviewable increments:
-1. Define application query/use-case interfaces for existing market and economic storage. (in progress)
-2. Define refresh task state/progress/cancel contract.
-3. Add a minimal navigation shell. (initial explorer tabs implemented)
-4. Deliver Market Explorer and Economic Data Explorer. (initial read-only tables implemented; refresh/chart/catalog work remains)
-5. Add application integration tests and UI smoke tests. (initial query and UI tests added)
+R1 is completed and accepted. Its application query boundaries, bounded reads, catalog selection, refresh/cancellation contract, Market and Economic Explorer workflows, provenance/quality display, mock-provider tests and temporary-SQLite integration coverage are implemented. Batch 4A reconciles this roadmap and extracts the shared chart presentation component for reuse in later R2 workspace views.
 
 Do not start with AI agent orchestration, broker execution, a giant dashboard, a microservice split or a database migration to TimescaleDB.
 
@@ -181,6 +176,21 @@ Do not start with AI agent orchestration, broker execution, a giant dashboard, a
 - Notion progress/tracker/audit/architecture/testing updated.
 - No claim of feature parity until each acceptance criterion is demonstrated.
 
+
+
+## R1 completion and evidence — 2026-11-29
+
+R1 exit criteria are met:
+- Market and Economic Explorer screens consume application query/read models; UI has no direct provider-client or SQLite-store dependency.
+- Stored catalog selection and bounded, deterministic query paging are available.
+- Refresh start, completion, cancellation and error states are surfaced through the application task boundary.
+- Both explorers display canonical provenance (source and retrieval time) and quality state when present.
+- Provider client tests use local mock HTTP servers; query, refresh-service and persistence tests use deterministic fixtures and temporary SQLite databases.
+- MainWindow tests cover navigation, catalog selection/paging, filters/sorts, bounded explorer paging, chart views, refresh/cancel/failure and module-degraded behavior.
+- Macro Calendar is delivered as an additional read-only application workflow in Batch 3E.
+- Batch 3 implementation and final documentation sync were accepted after exact-head Push and PR CI passed with 33/33 tests. Batch 4A adds a separate reusable-chart regression target and must pass its own exact-head CI before 4A acceptance.
+
+R1 completion does not mean R0 governance is complete; repository license and other R0 policy decisions remain separate prerequisites for public distribution/new provider onboarding.
 
 ## Confirmed product objective — maximum practical feature parity
 
