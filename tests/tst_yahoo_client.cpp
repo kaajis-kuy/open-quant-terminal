@@ -192,6 +192,48 @@ private slots:
         QCOMPARE(server.requests, 1);
     }
 
+    void retriesTransientAttemptTimeout() {
+        MockYahooServer server;
+        QVERIFY(server.listen());
+        server.enqueue({200, R"({"chart":{"result":[],"error":null}})", 250});
+        server.enqueue({200, R"({"chart":{"result":[],"error":null}})"});
+        YahooClient client(nullptr, nullptr, server.endpoint());
+        auto policy = immediateRetryPolicy(2);
+        policy.perAttemptTimeoutMs = 40;
+        policy.totalDeadlineMs = 2000;
+        client.setRetryPolicy(policy);
+        QSignalSpy spy(&client, &YahooClient::finished);
+        QSignalSpy diagnosticsSpy(&client, &YahooClient::diagnosticsFinished);
+        QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("transient-timeout")));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 3000);
+        QCOMPARE(server.requests, 2);
+        QVERIFY(spy.first().at(3).toString().isEmpty());
+        const auto diagnostics = qvariant_cast<YahooRequestDiagnostics>(
+            diagnosticsSpy.first().at(0));
+        QCOMPARE(diagnostics.attempts.size(), 2);
+        QCOMPARE(diagnostics.attempts.first().errorClass, QStringLiteral("timeout"));
+        QCOMPARE(diagnostics.outcome, QStringLiteral("success"));
+    }
+
+    void enforcesTotalDeadlineAcrossRetryDelay() {
+        MockYahooServer server;
+        QVERIFY(server.listen());
+        server.enqueue({429, R"({"error":"rate limited"})", 0, "2"});
+        YahooClient client(nullptr, nullptr, server.endpoint());
+        auto policy = immediateRetryPolicy(3);
+        policy.retryAfterCapMs = 3000;
+        policy.totalDeadlineMs = 100;
+        client.setRetryPolicy(policy);
+        QSignalSpy spy(&client, &YahooClient::finished);
+        QSignalSpy diagnosticsSpy(&client, &YahooClient::diagnosticsFinished);
+        QVERIFY(client.fetchChart(chartRequest(), QStringLiteral("deadline")));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 1000);
+        QCOMPARE(server.requests, 1);
+        QVERIFY(spy.first().at(3).toString().contains(QStringLiteral("deadline")));
+        QCOMPARE(qvariant_cast<YahooRequestDiagnostics>(diagnosticsSpy.first().first())
+                     .outcome, QStringLiteral("deadline_exceeded"));
+    }
+
     void cancellationDuringBackoffCompletesOnce() {
         MockYahooServer server;
         QVERIFY(server.listen());
