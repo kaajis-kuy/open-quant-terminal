@@ -181,6 +181,28 @@ QString YahooClient::safeNetworkError(QNetworkReply::NetworkError error) {
     }
 }
 
+void YahooClient::handleAttemptTimeout() {
+    if (!m_busy || !m_reply) return;
+    QPointer<QNetworkReply> reply = m_reply;
+    m_reply = nullptr;
+    if (reply) {
+        reply->abort();
+        reply->deleteLater();
+    }
+    const QString message = QStringLiteral("Yahoo Finance per-attempt timeout");
+    if (m_attemptNumber < m_retryPolicy.maxAttempts) {
+        scheduleRetry(0, message, QStringLiteral("timeout"), -1, {});
+        return;
+    }
+    YahooAttemptInfo info;
+    info.attempt = m_attemptNumber;
+    info.errorClass = QStringLiteral("timeout");
+    info.errorMessage = message;
+    info.elapsedMs = m_attemptClock.elapsed();
+    m_diagnostics.attempts.append(info);
+    complete({}, 0, message, QStringLiteral("retry_exhausted"));
+}
+
 void YahooClient::handleReply(QNetworkReply* reply) {
     if (!reply || !m_busy || reply != m_reply.data()) {
         if (reply) reply->deleteLater();
@@ -296,6 +318,8 @@ void YahooClient::complete(const QByteArray& payload, int httpStatus,
                            const QString& errorMessage, const QString& outcome) {
     if (!m_busy) return;
     m_retryTimer.stop();
+    m_attemptTimer.stop();
+    m_deadlineTimer.stop();
     QPointer<QNetworkReply> reply = m_reply;
     m_reply = nullptr;
     m_busy = false;
