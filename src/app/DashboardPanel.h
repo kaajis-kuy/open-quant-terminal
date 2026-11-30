@@ -4,14 +4,16 @@
 #include "application/DataExplorerQueries.h"
 #include "application/WatchlistWorkspace.h"
 
+#include <QMap>
 #include <QWidget>
 
 class QComboBox;
 class QFrame;
 class QLabel;
 class QTableWidget;
-class QGridLayout;
+class QDockWidget;
 class QHBoxLayout;
+class QMainWindow;
 
 namespace oqt::app {
 
@@ -30,6 +32,7 @@ private:
     void buildUi();
     void buildTileMenu();
     void applyTileVisibility();
+    void saveDockLayout();
     void setTileVisible(const QString& id, bool visible);
     void moveTile(const QString& id, int direction);
     void refreshMarketTile();
@@ -43,7 +46,9 @@ private:
     oqt::application::MarketExplorerQuery* m_marketQuery = nullptr;
     oqt::application::WatchlistWorkspace* m_watchlists = nullptr;
 
-    QGridLayout* m_grid = nullptr;
+    QMainWindow* m_workspace = nullptr;
+    QMap<QString, QDockWidget*> m_docks;
+    bool m_layoutReady = false;
     QWidget* m_tickerBar = nullptr;
     QHBoxLayout* m_tickerLayout = nullptr;
     QFrame* m_marketTile = nullptr;
