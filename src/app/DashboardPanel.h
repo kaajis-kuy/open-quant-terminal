@@ -49,6 +49,7 @@ private:
     QMainWindow* m_workspace = nullptr;
     QMap<QString, QDockWidget*> m_docks;
     bool m_layoutReady = false;
+    bool m_applyingLayout = false;
     QWidget* m_tickerBar = nullptr;
     QHBoxLayout* m_tickerLayout = nullptr;
     QFrame* m_marketTile = nullptr;
