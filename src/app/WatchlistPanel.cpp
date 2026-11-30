@@ -111,12 +111,14 @@ WatchlistPanel::WatchlistPanel(oqt::application::WatchlistWorkspace* workspace, 
     root->addWidget(m_status);
 
     const bool available = m_workspace != nullptr;
-    for (auto* control : {static_cast<QWidget*>(m_watchlists), m_watchlistName, create, rename, remove,
-                          m_memberInstrumentId, addMember, removeMember, m_alertInstrumentId,
-                          m_alertProviderId, m_alertInterval, m_alertThreshold, m_alertDirection,
-                          createRule, toggleRule, deleteRule, evaluate}) {
+    QWidget* controls[] = {
+        m_watchlists, m_watchlistName, create, rename, remove,
+        m_memberInstrumentId, addMember, removeMember, m_alertInstrumentId,
+        m_alertProviderId, m_alertInterval, m_alertThreshold, m_alertDirection,
+        createRule, toggleRule, deleteRule, evaluate
+    };
+    for (QWidget* control : controls)
         control->setEnabled(available);
-    }
     QObject::connect(m_watchlists, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                      [this](int) { reloadMembers(); });
     QObject::connect(create, &QPushButton::clicked, this, [this] {
