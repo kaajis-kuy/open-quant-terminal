@@ -23,7 +23,7 @@ private slots:
         IndicatorInstanceConfig config{QStringLiteral("rsi-3"), QStringLiteral("rsi"), true,
                                         {{QStringLiteral("period"), 3}}};
         const auto result = MarketMomentumIndicators::calculate(input, config);
-        QCOMPARE(result.status, IndicatorResultStatus::Ready);
+        QVERIFY(result.status == IndicatorResultStatus::Ready);
         QCOMPARE(result.outputs.size(), 1);
         QVERIFY(!result.outputs.first().points.at(2).value);
         QVERIFY(result.outputs.first().points.at(3).value);
@@ -48,7 +48,7 @@ private slots:
         IndicatorInstanceConfig config{QStringLiteral("macd-invalid"), QStringLiteral("macd"), true,
             {{QStringLiteral("fast_period"), 26}, {QStringLiteral("slow_period"), 12}}};
         const auto result = MarketMomentumIndicators::calculate(input, config);
-        QCOMPARE(result.status, IndicatorResultStatus::InvalidParameters);
+        QVERIFY(result.status == IndicatorResultStatus::InvalidParameters);
     }
 };
 QTEST_APPLESS_MAIN(MarketMomentumIndicatorsTest)
