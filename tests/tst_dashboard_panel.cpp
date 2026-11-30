@@ -56,6 +56,9 @@ private slots:
     }
 
     void hiddenTilesAreRestoredFromSettings() {
+        // Isolate this legacy-layout migration test from settings persisted by
+        // earlier test cases (including dockState and layoutVersion).
+        QSettings().clear();
         QSettings().setValue(QStringLiteral("dashboard/visibleTiles"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart")});
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
