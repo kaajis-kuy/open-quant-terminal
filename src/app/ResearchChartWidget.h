@@ -3,6 +3,7 @@
 #include "core/data/CanonicalData.h"
 #include "core/data/MarketData.h"
 #include "application/MarketMovingAverages.h"
+#include "application/TechnicalIndicatorContracts.h"
 
 #include <QColor>
 #include <QMap>
@@ -33,8 +34,33 @@ public:
     }
 
     void setMarketOverlays(const QVector<oqt::application::MovingAverageSeries>& overlays) {
-        m_overlays = overlays;
+        m_overlays.clear();
+        for (const auto& overlay : overlays) {
+            oqt::application::IndicatorOutputSeries series;
+            series.outputId = overlay.name;
+            series.label = overlay.name;
+            series.unit = QStringLiteral("price");
+            series.style = oqt::application::IndicatorSeriesStyle::Line;
+            for (const auto& point : overlay.points)
+                series.points.append({point.timestamp, point.value});
+            m_overlays.append(std::move(series));
+        }
         update();
+    }
+
+    [[nodiscard]] bool setPricePaneSeries(
+        const QVector<oqt::application::IndicatorOutputSeries>& series) {
+        QVector<QDateTime> timeAxis;
+        timeAxis.reserve(m_bars.size());
+        for (const auto& bar : m_bars) timeAxis.append(bar.timestamp);
+        for (const auto& output : series) {
+            if (!oqt::application::TechnicalIndicatorContracts::validateOutputSeries(
+                    output, timeAxis).isEmpty())
+                return false;
+        }
+        m_overlays = series;
+        update();
+        return true;
     }
 
     void setEconomicObservations(const QVector<oqt::data::CanonicalObservation>& observations) {
@@ -92,7 +118,7 @@ private:
     Mode m_mode = Mode::Market;
     QVector<oqt::data::CanonicalMarketBar> m_bars;
     QVector<oqt::data::CanonicalObservation> m_observations;
-    QVector<oqt::application::MovingAverageSeries> m_overlays;
+    QVector<oqt::application::IndicatorOutputSeries> m_overlays;
 
     void drawGrid(QPainter& painter, const QRectF& area) const {
         painter.setPen(QPen(palette().mid().color(), 1, Qt::DotLine));
@@ -167,7 +193,8 @@ private:
             }
             if (line.size() > 1) painter.drawPolyline(line);
             painter.drawText(QRectF(priceArea.left() + 8, priceArea.top() + 4 + overlayIndex * 17,
-                                    100, 16), Qt::AlignLeft, overlay.name);
+                                    140, 16), Qt::AlignLeft,
+                             overlay.label.isEmpty() ? overlay.outputId : overlay.label);
         }
         painter.setPen(palette().text().color());
         painter.drawText(QRectF(4, priceArea.top(), 46, 16), Qt::AlignRight,
