@@ -346,7 +346,6 @@ void DashboardPanel::applyTileVisibility() {
         if (auto* dock = m_docks.value(id, nullptr))
             dock->setVisible(visible.contains(id));
     }
-    saveDockLayout();
 }
 
 void DashboardPanel::saveDockLayout() {
