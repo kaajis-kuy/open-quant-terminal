@@ -183,7 +183,7 @@ private slots:
                  QVector<QString>({QStringLiteral("macd-instance"), QStringLiteral("rsi-instance")}));
 
         auto duplicate = macd;
-        duplicate.id = rsi.id;
+        duplicate.id = macd.id;
         QVERIFY(!widget.setIndicatorPanes({macd, duplicate}));
         QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
         QCOMPARE(widget.visibleIndicatorPaneIds(),
