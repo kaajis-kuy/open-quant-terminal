@@ -77,6 +77,9 @@ private slots:
 
         const auto candleTime = QDateTime(QDate(2026, 1, 2), QTime(0, 0), Qt::UTC);
         oqt::data::LocalAlertEvent event{rule.id, candleTime, 124.0, QDateTime::currentDateTimeUtc()};
+        event.instrumentId = rule.instrumentId;
+        event.direction = rule.direction;
+        event.threshold = rule.threshold;
         QVERIFY2(store.insertAlertEvents({event, event}, &error), qPrintable(error));
         const auto events = store.loadAlertEvents(10, &error);
         QCOMPARE(events.size(), qsizetype(1));
