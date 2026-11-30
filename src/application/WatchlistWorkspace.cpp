@@ -41,15 +41,22 @@ bool WatchlistWorkspace::saveAlertRule(const oqt::data::LocalAlertRule& rule, QS
         if (error) *error = validationErrors.join(QStringLiteral("; "));
         return false;
     }
-    auto catalog = m_marketData.loadInstrumentCatalog(rule.instrumentId, 500, 0, error);
-    if (!catalog) return false;
-    const bool hasPersistedSeries = std::any_of(
-        catalog->entries.cbegin(), catalog->entries.cend(),
-        [&rule](const oqt::data::MarketInstrumentCatalogEntry& entry) {
-            return entry.providerId == rule.providerId
-                && entry.instrumentId == rule.instrumentId
-                && entry.interval == rule.interval;
-        });
+    bool hasPersistedSeries = false;
+    qint64 offset = 0;
+    bool hasMore = true;
+    while (hasMore && !hasPersistedSeries) {
+        auto catalog = m_marketData.loadInstrumentCatalog(rule.instrumentId, 500, offset, error);
+        if (!catalog) return false;
+        hasPersistedSeries = std::any_of(
+            catalog->entries.cbegin(), catalog->entries.cend(),
+            [&rule](const oqt::data::MarketInstrumentCatalogEntry& entry) {
+                return entry.providerId == rule.providerId
+                    && entry.instrumentId == rule.instrumentId
+                    && entry.interval == rule.interval;
+            });
+        hasMore = catalog->hasMore;
+        offset += catalog->pageSize;
+    }
     if (!hasPersistedSeries) {
         if (error) *error = QStringLiteral("Alert rule must reference an existing persisted Market series");
         return false;
