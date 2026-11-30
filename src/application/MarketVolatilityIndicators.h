@@ -2,6 +2,7 @@
 
 #include "application/TechnicalIndicatorRegistry.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -127,8 +128,12 @@ private:
                 ? qMax(intrabar, qMax(std::abs(bar.high - *previousClose),
                                       std::abs(bar.low - *previousClose)))
                 : intrabar;
-            if (std::isfinite(range) && range >= 0.0) output[i] = range;
-            previousClose = bar.close;
+            if (std::isfinite(range) && range >= 0.0) {
+                output[i] = range;
+                previousClose = bar.close;
+            } else {
+                previousClose.reset();
+            }
         }
         return output;
     }
