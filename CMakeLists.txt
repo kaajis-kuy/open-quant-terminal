@@ -24,6 +24,8 @@ add_executable(open-quant-terminal
     src/app/AppCompositionRoot.h
     src/app/WatchlistPanel.cpp
     src/app/WatchlistPanel.h
+    src/app/DashboardPanel.cpp
+    src/app/DashboardPanel.h
     src/application/DataExplorerQueries.h
     src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
