@@ -1,5 +1,6 @@
 #include "app/MainWindow.h"
 #include "app/ExplorerFilterPanel.h"
+#include "app/ResearchChartWidget.h"
 #include "application/CatalogQueries.h"
 #include "application/DataExplorerQueries.h"
 #include "application/RefreshTaskController.h"
@@ -8,6 +9,8 @@
 #include "application/EconomicProviderCatalog.h"
 
 #include <QLabel>
+#include <QCheckBox>
+#include <QSpinBox>
 #include <QComboBox>
 #include <QDateEdit>
 #include <QLineEdit>
@@ -1009,6 +1012,65 @@ private slots:
         apply->click();
         QCOMPARE(table->rowCount(), 0);
         QVERIFY(summary->text().contains(QStringLiteral("No macro events match")));
+    }
+
+    void marketMovingAverageControlsRecalculateChartOverlays() {
+        oqt::application::MarketExplorerQuery marketQuery(
+            [](const QString&, const QString&, const QString&,
+               const oqt::application::ExplorerQuerySpecification& specification,
+               QString*) {
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = QStringLiteral("fixture");
+                series.instrumentId = QStringLiteral("equity.fixture");
+                series.interval = QStringLiteral("1d");
+                for (int i = 0; i < 60; ++i) {
+                    oqt::data::CanonicalMarketBar bar;
+                    bar.timestamp = QDateTime::fromSecsSinceEpoch(i + 100, QTimeZone::UTC);
+                    bar.open = 10.0 + i;
+                    bar.high = 11.0 + i;
+                    bar.low = 9.0 + i;
+                    bar.close = 10.5 + i;
+                    series.bars.append(bar);
+                }
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                        series, false, specification.offset, specification.pageSize});
+            });
+        oqt::application::EconomicDataExplorerQuery economicQuery(
+            [](const QString&, const QString&,
+               const oqt::application::ExplorerQuerySpecification& specification,
+               QString*) {
+                oqt::data::CanonicalDataset dataset;
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                        dataset, false, specification.offset, specification.pageSize});
+            });
+        MainWindow window(&marketQuery, &economicQuery);
+        auto* smaEnabled = window.findChild<QCheckBox*>(QStringLiteral("marketSmaEnabled"));
+        auto* smaPeriod = window.findChild<QSpinBox*>(QStringLiteral("marketSmaPeriod"));
+        auto* emaEnabled = window.findChild<QCheckBox*>(QStringLiteral("marketEmaEnabled"));
+        auto* emaPeriod = window.findChild<QSpinBox*>(QStringLiteral("marketEmaPeriod"));
+        auto* chart = window.findChild<oqt::app::ResearchChartWidget*>(QStringLiteral("marketChart"));
+        QVERIFY(smaEnabled);
+        QVERIFY(smaPeriod);
+        QVERIFY(emaEnabled);
+        QVERIFY(emaPeriod);
+        QVERIFY(chart);
+        QCOMPARE(smaPeriod->value(), 20);
+        QCOMPARE(emaPeriod->value(), 50);
+
+        window.findChild<QPushButton*>(QStringLiteral("loadMarketSeriesButton"))->click();
+        QCOMPARE(chart->overlayCount(), qsizetype(0));
+        smaEnabled->setChecked(true);
+        QCOMPARE(chart->overlayCount(), qsizetype(1));
+        smaPeriod->setValue(10);
+        QCOMPARE(chart->overlayCount(), qsizetype(1));
+        emaEnabled->setChecked(true);
+        QCOMPARE(chart->overlayCount(), qsizetype(2));
+        smaEnabled->setChecked(false);
+        QCOMPARE(chart->overlayCount(), qsizetype(1));
+        emaEnabled->setChecked(false);
+        QCOMPARE(chart->overlayCount(), qsizetype(0));
     }
 
     void chartQueriesAreIndependentFromTablePaginationAndSorting() {
