@@ -1,8 +1,10 @@
 #include "app/AppCompositionRoot.h"
 #include "app/MainWindow.h"
+#include "app/WatchlistPanel.h"
 
 #include <QApplication>
 #include <QStatusBar>
+#include <QTabWidget>
 
 
 int main(int argc, char* argv[]) {
@@ -22,6 +24,10 @@ int main(int argc, char* argv[]) {
                        composition.macroCalendarQuery());
     window.setProviderCatalogs(&composition.providerCatalog(),
                                &composition.economicProviderCatalog());
+    if (auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("workspaceTabs"))) {
+        tabs->addTab(new oqt::app::WatchlistPanel(composition.watchlistWorkspace(), tabs),
+                     QStringLiteral("Watchlists & Alerts"));
+    }
     const QString marketState = composition.marketStatus().available
         ? QStringLiteral("Market data: available")
         : QStringLiteral("Market data: disabled");
