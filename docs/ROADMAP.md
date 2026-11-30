@@ -222,3 +222,12 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - No Market schema migration, FX, new provider, network polling, streaming, broker/trading/wallet action or third-party dependency.
 - Implementation HEAD before documentation sync: `13c31038e53ae3b53bf1e6f98825e03f5f8dd690`.
 - Verification: exact-head Push and PR CI are pending/in progress; no passing implementation test result is claimed yet. PR #33 remains Draft/Open/Unmerged.
+
+
+## Batch 4F verification — 2026-11-30
+
+- Implementation PR [#33 — Local Market Overview & Pulse](https://github.com/kaajis-kuy/open-quant-terminal/pull/33), exact verified code HEAD `5fc10e4095dd4822aea8d10aeade27bfa18a4122`.
+- Fixed a test-isolation issue in `hiddenTilesAreRestoredFromSettings()` by clearing QSettings before setting up the legacy-layout scenario. This prevents a prior test's persisted layout version/dock state from contaminating the test.
+- Exact-head Push CI run [#46377047119](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377047119) and PR CI run [#46377054078](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377054078) both SUCCESS.
+- Linux / Qt 6.8.3: Configure and Build succeeded; CTest 39/39 passed, 0 failed, on both workflows.
+- PR #33 remains Draft/Open/Unmerged pending explicit maintainer acceptance; no merge was performed.
