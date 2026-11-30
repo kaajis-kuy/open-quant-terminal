@@ -8,6 +8,7 @@
 #include <QtTest>
 
 #include <cmath>
+#include <limits>
 
 class SqliteWatchlistStoreTest final : public QObject {
     Q_OBJECT
@@ -93,10 +94,12 @@ private slots:
             auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
             db.setDatabaseName(path);
             QVERIFY(db.open());
-            QSqlQuery query(db);
-            QVERIFY(query.exec(QStringLiteral("CREATE TABLE instruments (instrument_id TEXT PRIMARY KEY, asset_class TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL, exchange_mic TEXT NULL, currency TEXT NULL, country TEXT NULL, is_active INTEGER NOT NULL DEFAULT 1, metadata_json TEXT NOT NULL DEFAULT '{}')")));
-            QVERIFY(query.exec(QStringLiteral("INSERT INTO instruments(instrument_id,asset_class,symbol,name) VALUES('keep-me','equity','KEEP','Keep Me')")));
-            QVERIFY(query.exec(QStringLiteral("PRAGMA user_version=2")));
+            {
+                QSqlQuery query(db);
+                QVERIFY(query.exec(QStringLiteral("CREATE TABLE instruments (instrument_id TEXT PRIMARY KEY, asset_class TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL, exchange_mic TEXT NULL, currency TEXT NULL, country TEXT NULL, is_active INTEGER NOT NULL DEFAULT 1, metadata_json TEXT NOT NULL DEFAULT '{}')")));
+                QVERIFY(query.exec(QStringLiteral("INSERT INTO instruments(instrument_id,asset_class,symbol,name) VALUES('keep-me','equity','KEEP','Keep Me')")));
+                QVERIFY(query.exec(QStringLiteral("PRAGMA user_version=2")));
+            }
             db.close();
             db = QSqlDatabase();
             QSqlDatabase::removeDatabase(connection);
