@@ -30,6 +30,7 @@ private:
     void buildTileMenu();
     void applyTileVisibility();
     void setTileVisible(const QString& id, bool visible);
+    void moveTile(const QString& id, int direction);
     void refreshMarketTile();
     void refreshWatchlistTile();
     void refreshAlertTile();
