@@ -24,6 +24,8 @@ add_executable(open-quant-terminal
     src/app/AppCompositionRoot.h
     src/app/WatchlistPanel.cpp
     src/app/WatchlistPanel.h
+    src/app/DashboardPanel.cpp
+    src/app/DashboardPanel.h
     src/application/DataExplorerQueries.h
     src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
@@ -164,6 +166,22 @@ if(OQT_BUILD_TESTS)
     )
 
     add_test(NAME tst_research_chart_widget COMMAND tst_research_chart_widget)
+
+    add_executable(tst_dashboard_panel
+        tests/tst_dashboard_panel.cpp
+        src/app/DashboardPanel.cpp
+        src/app/DashboardPanel.h
+        src/app/ResearchChartWidget.h
+        src/application/CatalogQueries.h
+        src/application/DataExplorerQueries.h
+        src/application/WatchlistWorkspace.h
+        src/core/data/WatchlistData.h
+        src/core/data/CatalogData.h
+    )
+    target_link_libraries(tst_dashboard_panel PRIVATE Qt6::Test Qt6::Widgets)
+    target_include_directories(tst_dashboard_panel PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_dashboard_panel COMMAND tst_dashboard_panel)
+    set_tests_properties(tst_dashboard_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     add_executable(tst_explorer_csv_exporter
         tests/tst_explorer_csv_exporter.cpp

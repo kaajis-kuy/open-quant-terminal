@@ -1,6 +1,7 @@
 #include "app/AppCompositionRoot.h"
 #include "app/MainWindow.h"
 #include "app/WatchlistPanel.h"
+#include "app/DashboardPanel.h"
 
 #include <QApplication>
 #include <QStatusBar>
@@ -25,8 +26,14 @@ int main(int argc, char* argv[]) {
     window.setProviderCatalogs(&composition.providerCatalog(),
                                &composition.economicProviderCatalog());
     if (auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("workspaceTabs"))) {
+        tabs->insertTab(0, new oqt::app::DashboardPanel(
+            composition.marketInstrumentCatalogQuery(),
+            composition.marketExplorerQuery(),
+            composition.watchlistWorkspace(), tabs),
+            QStringLiteral("Dashboard"));
         tabs->addTab(new oqt::app::WatchlistPanel(composition.watchlistWorkspace(), tabs),
                      QStringLiteral("Watchlists & Alerts"));
+        tabs->setCurrentIndex(0);
     }
     const QString marketState = composition.marketStatus().available
         ? QStringLiteral("Market data: available")

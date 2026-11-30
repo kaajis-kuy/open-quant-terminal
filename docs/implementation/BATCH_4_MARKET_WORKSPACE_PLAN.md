@@ -150,3 +150,24 @@ Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62b
 - Added a Watchlists & Alerts UI panel with CRUD, rule enable/disable/delete, explicit saved-data evaluation and local history; it is added to the shell only when the Market module initializes the workspace.
 - Added tests for domain validation/crossings, SQLite CRUD/event idempotency, v2-to-v3 preservation, composition-root availability and explicit persisted-data evaluation.
 - Current status: implementation is committed on `feature/batch-4c-watchlists-alerts`; build/test CI verification pending. No PR merge performed.
+
+
+## 15. Batch 4C acceptance and Batch 4D audit handoff (2026-11-30)
+
+- Batch 4C accepted by maintainer after exact-head Push run #46359342988 and PR run #46359349759 passed on `c75ff1244fa828834964ab5778de92a106dc77c8`; Linux / Qt 6.8.3 Configure/Build succeeded and CTest passed 37/37, 0 failed.
+- PR #28 remains Draft/Open/Unmerged. No merge was performed or authorized.
+- Batch 4D source audit is prepared in `docs/implementation/BATCH_4D_DASHBOARD_MARKET_OVERVIEW_AUDIT.md` on `feature/batch-4d-dashboard-market-overview`; PR #29 is Draft/Open and targets accepted Batch 4C branch.
+- Audit scope: bounded/versioned local dashboard layout, allowlisted reusable tiles, and a Market Overview derived only from persisted Market read models with explicit provenance, freshness, partial, empty and unavailable states.
+- Existing `MainWindow` owns page-specific UI state; `ResearchChartWidget` is reusable but is not a generic tile host. Application Market/Economic read models and `WatchlistWorkspace` are available safe inputs. No existing dashboard layout model/repository was identified in inspected sources.
+- No Batch 4D implementation has started. Await explicit maintainer approval of the audit before coding. FX/live quotes, new providers, polling, AI, external notifications and trading remain excluded.
+
+
+## 16. Batch 4D implementation progress (2026-11-30)
+
+- Maintainer approved the Fincept-inspired UI direction. The public Fincept architecture and dashboard patterns are design references only; no Fincept code, assets, logos, fonts or Enterprise-only materials are reused. Public Fincept repo is AGPL-3.0; future source reuse requires separate license review.
+- Added original `DashboardPanel` and registered it as the first workspace tab.
+- Initial tiles: Market Catalog, Market Chart, Watchlists and Local Alerts. Data comes through existing `MarketInstrumentCatalogQuery`, `MarketExplorerQuery`, `WatchlistWorkspace` and `ResearchChartWidget`.
+- Dark terminal styling, manual refresh, explicit local SQLite / no-network status, tile visibility and ordering persisted through QSettings.
+- Current layout uses a two-column grid. Drag/resize/docking, named templates, ticker bar and command palette are not implemented in this initial slice and require a separate incremental plan/test.
+- Added `tst_dashboard_panel` for tile creation, honest source status, visibility restore and persisted tile ordering.
+- Current branch head after these changes: `c8038b821aa7ae25fa4a8c5d431ad41dbfd82598`. Exact-head CI is running; do not claim build/test success until confirmed.
