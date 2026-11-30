@@ -173,12 +173,16 @@ private:
         layout->addWidget(parameterSummary, 1);
         layout->addWidget(remove);
         m_instancesLayout->addWidget(row);
-        const int index = m_instances.size();
+        const QString instanceId = config.instanceId;
         m_instances.append({config, row, enabled});
-        QObject::connect(enabled, &QCheckBox::toggled, this, [this, index](bool value) {
-            if (index >= m_instances.size()) return;
-            m_instances[index].config.enabled = value;
-            notifyChanged();
+        QObject::connect(enabled, &QCheckBox::toggled, this, [this, instanceId](bool value) {
+            for (auto& instance : m_instances) {
+                if (instance.config.instanceId == instanceId) {
+                    instance.config.enabled = value;
+                    notifyChanged();
+                    return;
+                }
+            }
         });
         QObject::connect(remove, &QPushButton::clicked, this, [this, row] {
             for (qsizetype i = 0; i < m_instances.size(); ++i) {
