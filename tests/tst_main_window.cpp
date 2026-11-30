@@ -721,7 +721,7 @@ private slots:
                            const QString& interval,
                            const oqt::application::ExplorerQuerySpecification& specification,
                            QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>> {
-                marketSpecs.append(specification);
+                if (specification.pageSize == 200) marketSpecs.append(specification);
                 oqt::data::CanonicalMarketSeries series;
                 series.providerId = provider;
                 series.instrumentId = instrument;
@@ -737,7 +737,7 @@ private slots:
             [&economicSpecs](const QString& provider, const QString& dataset,
                              const oqt::application::ExplorerQuerySpecification& specification,
                              QString*) -> std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>> {
-                economicSpecs.append(specification);
+                if (specification.pageSize == 200) economicSpecs.append(specification);
                 oqt::data::CanonicalDataset data;
                 data.providerId = provider;
                 data.datasetId = dataset;
