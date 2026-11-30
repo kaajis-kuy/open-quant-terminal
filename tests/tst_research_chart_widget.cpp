@@ -91,6 +91,26 @@ private slots:
         QCOMPARE(widget.overlayCount(), qsizetype(0));
     }
 
+    void genericPricePaneSeriesRequireExactTimestampAlignment() {
+        oqt::app::ResearchChartWidget widget;
+        oqt::data::CanonicalMarketBar first;
+        first.timestamp = QDateTime::fromSecsSinceEpoch(100, QTimeZone::UTC);
+        first.open = 10.0; first.high = 12.0; first.low = 9.0; first.close = 11.0;
+        auto second = first;
+        second.timestamp = QDateTime::fromSecsSinceEpoch(200, QTimeZone::UTC);
+        widget.setMarketBars({first, second});
+
+        oqt::application::IndicatorOutputSeries output;
+        output.outputId = QStringLiteral("sma");
+        output.label = QStringLiteral("SMA 2");
+        output.points = {{first.timestamp, 10.0}, {second.timestamp, 11.0}};
+        QVERIFY(widget.setPricePaneSeries({output}));
+        QCOMPARE(widget.overlayCount(), qsizetype(1));
+
+        output.points[1].timestamp = first.timestamp;
+        QVERIFY(!widget.setPricePaneSeries({output}));
+        QCOMPARE(widget.overlayCount(), qsizetype(1));
+    }
     void switchingChartModesReplacesPreviousData() {
         oqt::app::ResearchChartWidget widget;
         oqt::data::CanonicalMarketBar bar;
