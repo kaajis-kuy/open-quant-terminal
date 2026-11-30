@@ -39,7 +39,7 @@ public:
 
         QVector<double> window;
         window.reserve(period);
-        double sum = 0.0;
+        long double sum = 0.0L;
         for (const auto& bar : bars) {
             MovingAveragePoint point{bar.timestamp, std::nullopt};
             if (!std::isfinite(bar.close)) {
@@ -47,13 +47,17 @@ public:
                 sum = 0.0;
             } else {
                 window.append(bar.close);
-                sum += bar.close;
+                sum += static_cast<long double>(bar.close);
                 if (window.size() > period) {
-                    sum -= window.takeFirst();
+                    sum -= static_cast<long double>(window.takeFirst());
                 }
-                if (window.size() == period) {
-                    const double value = sum / static_cast<double>(period);
+                if (!std::isfinite(sum)) {
+                    window.clear();
+                    sum = 0.0L;
+                } else if (window.size() == period) {
+                    const double value = static_cast<double>(sum / static_cast<long double>(period));
                     if (std::isfinite(value)) point.value = value;
+                    else { window.clear(); sum = 0.0L; }
                 }
             }
             result.points.append(point);
@@ -84,9 +88,9 @@ public:
             } else if (seed.size() < period) {
                 seed.append(bar.close);
                 if (seed.size() == period) {
-                    double sum = 0.0;
-                    for (const double value : seed) sum += value;
-                    previous = sum / static_cast<double>(period);
+                    long double sum = 0.0L;
+                    for (const double value : seed) sum += static_cast<long double>(value);
+                    previous = static_cast<double>(sum / static_cast<long double>(period));
                     if (std::isfinite(previous)) point.value = previous;
                     else seed.clear();
                 }
