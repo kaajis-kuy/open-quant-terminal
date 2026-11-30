@@ -118,3 +118,13 @@
 - Added master public Fincept parity inventory: `docs/implementation/FINCEPT_OPEN_SOURCE_FEATURE_PARITY_MATRIX.md`. This tracks the broader terminal surface separately from the 50-indicator count and distinguishes public open-build capabilities from private Enterprise features.
 - Five named indicators are now in the registry/calculation layer. UI selection and WMA/HMA/VWMA chart integration remain outstanding; this is not parity completion.
 - Next: catalog UI and parameter editing; then RSI/MACD and multi-output oscillator panes. Continue auditing the broader terminal feature matrix in parallel.
+
+
+## 25. Batch 4H-4A — RSI/MACD calculation foundation
+
+- Added RSI and MACD registry definitions with explicit parameter bounds, pane/scale metadata, formula versions and output descriptors.
+- Added `MarketMomentumIndicators`: Wilder RSI, EMA-based MACD, signal EMA and histogram. Missing/non-finite closes break contiguous runs; outputs remain timestamp-aligned and warm-up values unavailable.
+- Added deterministic test source for RSI rising-series answer and warm-up, MACD multi-output alignment and invalid fast/slow ordering. Tests have not been executed.
+- No UI catalog integration, oscillator pane rendering, histogram renderer or parity claim in this slice.
+- Runtime/build/CTest/CI intentionally deferred until after Batch 6. Do not ask the maintainer to run X230 tests before that gate.
+- Detail: `docs/implementation/BATCH_4H_4_MOMENTUM_INDICATORS.md`.
