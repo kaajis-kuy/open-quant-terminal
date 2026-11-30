@@ -373,7 +373,6 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     QObject::connect(m_marketFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
         m_marketTableOffset = 0;
         loadMarketTablePage(0);
-        loadMarketChart();
     });
     m_marketSummary = new QLabel(
         m_marketQuery ? QStringLiteral("Enter the provider, instrument ID and interval for a stored series.")
@@ -557,7 +556,6 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     QObject::connect(m_economicFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
         m_economicTableOffset = 0;
         loadEconomicTablePage(0);
-        loadEconomicChart();
     });
     m_economicSummary = new QLabel(
         m_economicQuery ? QStringLiteral("Enter the provider and dataset ID for a stored economic dataset.")
@@ -1116,16 +1114,17 @@ void MainWindow::loadMarketChart() {
     const QString state = series.bars.isEmpty()
         ? QStringLiteral("Empty")
         : (result->hasMore || series.quality.isTruncated
-            ? QStringLiteral("Truncated")
-            : (series.quality.isPartial || series.quality.status == oqt::data::DataStatus::Partial
-                ? QStringLiteral("Partial") : QStringLiteral("OK")));
+            ? QStringLiteral("Truncated") : qualityText(series.quality.status));
     const QString first = series.bars.isEmpty() ? QStringLiteral("—")
         : series.bars.first().timestamp.toUTC().toString(Qt::ISODate);
     const QString last = series.bars.isEmpty() ? QStringLiteral("—")
         : series.bars.last().timestamp.toUTC().toString(Qt::ISODate);
     m_marketChartStatus->setText(
-        QStringLiteral("%1 · %2 bars · %3 → %4 · source: %5")
+        QStringLiteral("%1 · %2 bars · %3 → %4 · retrieved: %5 · source: %6")
             .arg(state).arg(series.bars.size()).arg(first, last,
+                series.provenance.retrievedAt.isValid()
+                    ? series.provenance.retrievedAt.toUTC().toString(Qt::ISODate)
+                    : QStringLiteral("unknown"),
                 series.provenance.sourceUrl.isEmpty()
                     ? QStringLiteral("not declared") : series.provenance.sourceUrl));
 }
@@ -1174,16 +1173,17 @@ void MainWindow::loadEconomicChart() {
     const QString state = dataset.observations.isEmpty()
         ? QStringLiteral("Empty")
         : (result->hasMore || dataset.quality.isTruncated
-            ? QStringLiteral("Truncated")
-            : (dataset.quality.isPartial || dataset.quality.status == oqt::data::DataStatus::Partial
-                ? QStringLiteral("Partial") : QStringLiteral("OK")));
+            ? QStringLiteral("Truncated") : qualityText(dataset.quality.status));
     m_economicChartStatus->setText(
-        QStringLiteral("%1 · %2 observations · %3 → %4 · source: %5")
+        QStringLiteral("%1 · %2 observations · %3 → %4 · retrieved: %5 · source: %6")
             .arg(state).arg(dataset.observations.size())
             .arg(dataset.observations.isEmpty() ? QStringLiteral("—")
                  : dataset.observations.first().period.toString(Qt::ISODate))
             .arg(dataset.observations.isEmpty() ? QStringLiteral("—")
                  : dataset.observations.last().period.toString(Qt::ISODate))
+            .arg(dataset.provenance.retrievedAt.isValid()
+                ? dataset.provenance.retrievedAt.toUTC().toString(Qt::ISODate)
+                : QStringLiteral("unknown"))
             .arg(dataset.provenance.sourceUrl.isEmpty()
                 ? QStringLiteral("not declared") : dataset.provenance.sourceUrl));
 }
