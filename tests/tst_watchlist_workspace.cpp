@@ -45,6 +45,10 @@ private slots:
         rule.providerId = series.providerId;
         rule.interval = series.interval;
         rule.threshold = 10.0;
+        auto missingSeriesRule = rule;
+        missingSeriesRule.id = QStringLiteral("missing-series-rule");
+        missingSeriesRule.providerId = QStringLiteral("not-persisted");
+        QVERIFY(!workspace.saveAlertRule(missingSeriesRule, &error));
         QVERIFY2(workspace.saveAlertRule(rule, &error), qPrintable(error));
 
         qsizetype matches = 0;
