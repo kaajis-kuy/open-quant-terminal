@@ -1078,6 +1078,7 @@ void MainWindow::loadMarketChart() {
         return;
     }
 
+    // Build a fresh chart query: table filters, sorting and pagination must not leak in.
     oqt::application::ExplorerQuerySpecification specification;
     specification.domain = oqt::application::ExplorerDomain::Market;
     specification.pageSize = 5000;
@@ -1145,6 +1146,7 @@ void MainWindow::loadEconomicChart() {
         return;
     }
 
+    // Build a fresh chart query: table filters, sorting and pagination must not leak in.
     oqt::application::ExplorerQuerySpecification specification;
     specification.domain = oqt::application::ExplorerDomain::Economic;
     specification.pageSize = 5000;
