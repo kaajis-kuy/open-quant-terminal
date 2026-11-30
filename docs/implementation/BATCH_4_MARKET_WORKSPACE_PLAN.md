@@ -109,3 +109,14 @@ Batch 4B implementation is in progress on `feature/batch-4b-catalog-discovery`, 
 - Search UI, catalog metadata and descriptor-based provider details are implemented within the approved 4B boundary. SQL search remains parameterized, escaped literal substring matching, and bounded/deterministic.
 - Status: implementation and CI verification complete; awaiting explicit maintainer acceptance. PR #27 remains Draft/Open/Unmerged. Do not start 4C before acceptance.
 - X230 integrated verification remains deferred until after Batch 6 / release-candidate stage.
+
+
+## 9. Corrected Batch 4B exact-head verification (2026-11-30)
+
+- Backslash literal-search regression coverage was added for both Market and Economic catalogs.
+- Initial PR run #46296625294 exposed an invalid Economic test fixture (observation identifiers did not match the modified dataset identifiers); this was a test-data issue, not a production-code failure.
+- Fixture corrected in commit `f77d099d63328f2516b2bcf9c6e3efad70c24654`.
+- PR workflow #46299763395 checked out merge commit `1c3057f` containing that fix on accepted Batch 4A baseline `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
+- Configure, Build and Run tests all succeeded; CTest: 34/34 passed, 0 failed.
+- This supersedes the earlier 4B verification reference to head `05bbd55c8e1e2d82309c0052af275e1abf055ba5` for final test evidence.
+- Status: awaiting explicit maintainer acceptance. PR #27 remains Draft/Open/Unmerged; do not merge or start 4C before acceptance.
