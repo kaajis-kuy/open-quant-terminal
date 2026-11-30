@@ -51,6 +51,19 @@ private slots:
         QVERIFY(!workspace.saveAlertRule(missingSeriesRule, &error));
         QVERIFY2(workspace.saveAlertRule(rule, &error), qPrintable(error));
 
+        const auto catalog = market.loadInstrumentCatalog(instrument.instrumentId, 500, 0, &error);
+        QVERIFY2(catalog.has_value(), qPrintable(error));
+        QCOMPARE(catalog->entries.size(), qsizetype(1));
+        QCOMPARE(catalog->entries.first().candleCount, qint64(2));
+        const auto savedPage = market.loadSeriesPage(series.providerId, series.instrumentId,
+                                                     series.interval, 5000, 0, &error);
+        QVERIFY2(savedPage.has_value(), qPrintable(error));
+        QCOMPARE(savedPage->series.bars.size(), qsizetype(2));
+        QCOMPARE(savedPage->series.bars.at(0).close, 9.0);
+        QCOMPARE(savedPage->series.bars.at(1).close, 11.0);
+        QCOMPARE(oqt::data::evaluateLocalAlert(rule, savedPage->series.bars,
+                    QDateTime::currentDateTimeUtc()).size(), qsizetype(1));
+
         qsizetype matches = 0;
         QVERIFY2(workspace.evaluateSavedData(&matches, &error), qPrintable(error));
         QCOMPARE(matches, qsizetype(1));
