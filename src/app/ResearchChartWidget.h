@@ -15,6 +15,7 @@
 #include <QWidget>
 
 #include <limits>
+#include <utility>
 
 namespace oqt::app {
 
