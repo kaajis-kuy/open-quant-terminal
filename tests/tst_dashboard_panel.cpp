@@ -1,0 +1,88 @@
+#include "app/DashboardPanel.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QFrame>
+#include <QMenu>
+#include <QPushButton>
+#include <QSettings>
+#include <QtTest>
+
+namespace oqt::application {
+// The panel's unavailable-module tests do not call these methods. Minimal
+// link-time stubs keep this UI test independent from SQLite infrastructure.
+QVector<oqt::data::Watchlist> WatchlistWorkspace::loadWatchlists(QString* error) const {
+    if (error) error->clear();
+    return {};
+}
+QVector<oqt::data::WatchlistItem> WatchlistWorkspace::loadWatchlistItems(
+    const QString&, QString* error) const {
+    if (error) error->clear();
+    return {};
+}
+QVector<oqt::data::LocalAlertRule> WatchlistWorkspace::loadAlertRules(QString* error) const {
+    if (error) error->clear();
+    return {};
+}
+} // namespace oqt::application
+
+class DashboardPanelTest final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        QCoreApplication::setOrganizationName(QStringLiteral("OQTTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("DashboardPanelTest"));
+        QSettings().clear();
+    }
+
+    void createsTerminalTilesAndHonestSourceStatus() {
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardMarketTile")));
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardChartTile")));
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile")));
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile")));
+        const auto* status = panel.findChild<QLabel*>(QStringLiteral("dashboardEyebrow"));
+        QVERIFY(status);
+        QVERIFY(panel.findChild<QLabel*>());
+        QVERIFY(panel.findChild<QLabel*>(QStringLiteral("dashboardEyebrow"))->text().contains(
+            QStringLiteral("LOCAL SQLITE")));
+    }
+
+    void hiddenTilesAreRestoredFromSettings() {
+        QSettings().setValue(QStringLiteral("dashboard/visibleTiles"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart")});
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        QVERIFY(!panel.findChild<QFrame*>(QStringLiteral("dashboardMarketTile"))->isHidden());
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile"))->isHidden());
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile"))->isHidden());
+    }
+
+    void tileOrderCanBeChangedAndPersisted() {
+        QSettings().clear();
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        auto* button = panel.findChild<QPushButton*>();
+        QVERIFY(button);
+        QMenu* panelMenu = button->menu();
+        QVERIFY(panelMenu);
+        QMenu* laterMenu = nullptr;
+        for (auto* menu : panel.findChildren<QMenu*>()) {
+            if (menu->title() == QStringLiteral("Move panel later")) {
+                laterMenu = menu;
+                break;
+            }
+        }
+        QVERIFY(laterMenu);
+        QAction* marketAction = nullptr;
+        for (auto* action : laterMenu->actions())
+            if (action->text() == QStringLiteral("Market Catalog")) marketAction = action;
+        QVERIFY(marketAction);
+        marketAction->trigger();
+        const QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder")).toStringList();
+        QCOMPARE(order.value(0), QStringLiteral("chart"));
+        QCOMPARE(order.value(1), QStringLiteral("market"));
+    }
+};
+
+QTEST_MAIN(DashboardPanelTest)
+#include "tst_dashboard_panel.moc"
