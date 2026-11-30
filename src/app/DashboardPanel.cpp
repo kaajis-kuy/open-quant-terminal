@@ -334,7 +334,10 @@ void DashboardPanel::applyTileVisibility() {
     // are restored from the versioned native QMainWindow state below.
     for (const auto& id : defaults) {
         auto* dock = m_docks.value(id, nullptr);
-        if (dock) m_workspace->removeDockWidget(dock);
+        if (dock) {
+            dock->setFloating(false);
+            m_workspace->removeDockWidget(dock);
+        }
     }
     for (const auto& id : order) {
         auto* dock = m_docks.value(id, nullptr);
