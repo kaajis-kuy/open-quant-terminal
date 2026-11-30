@@ -134,3 +134,12 @@ Add local, persisted watchlists and deterministic local price alerts to the exis
 - Added `SqliteWatchlistStore` and application `WatchlistWorkspace`; explicit evaluation consumes persisted series in 5,000-bar pages, oldest-to-newest, and only inserts local events. No provider, refresh, timer, polling or external notification path is called.
 - Added `WatchlistPanel` UI and Main shell tab for watchlist CRUD, canonical membership, local threshold rules, explicit saved-data evaluation and event history.
 - Added test targets for domain rules, SQLite persistence/migration, application evaluation and composition-root integration. CI is pending; do not treat the implementation as accepted until full CI and diff audit pass.
+
+
+## 10. CI failure diagnosis and correction (2026-11-30)
+
+- Workflow `46342360791` and rerun `46355671793` both built successfully; CTest failed only `tst_watchlist_workspace` (36/37 passed).
+- The first failure was at the application use-case assertion: `evaluateSavedData()` returned success but left the output `matchedEvents` at zero. Direct persisted catalog/page assertions and direct `evaluateLocalAlert()` assertions passed, confirming the fixture, SQLite persistence, page ordering and threshold-crossing evaluator were correct.
+- Root cause: the workspace inserted the evaluated events idempotently but never incremented the caller-provided `matchedEvents` output counter.
+- Corrected by adding `events.size()` to `matchedEvents` after successful persistence. The count represents crossings evaluated, so repeated explicit evaluations report the same match count while event storage remains idempotent.
+- Fix commit: `463bb63a2fc8631e6d85eda9ddf13000fecddd74`. Push CI run `46359298378` is currently in progress; acceptance remains blocked until full PR CI passes.
