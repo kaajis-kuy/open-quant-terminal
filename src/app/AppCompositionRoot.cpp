@@ -34,6 +34,8 @@ void AppCompositionRoot::reset() {
     m_marketInstrumentCatalogQuery.reset();
     m_economicDatasetCatalogQuery.reset();
     m_macroCalendarQuery.reset();
+    m_watchlistWorkspace.reset();
+    m_watchlistStore.reset();
     m_marketExplorerQuery.reset();
     m_economicDataExplorerQuery.reset();
     m_blsRefresh.reset();
@@ -98,6 +100,12 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
     if (ensureParentDirectory(m_marketDatabasePath, &marketError)) {
         m_marketStore = std::make_unique<storage::SqliteMarketDataStore>(m_marketDatabasePath);
         if (m_marketStore->open(&marketError)) {
+            m_watchlistStore = std::make_unique<storage::SqliteWatchlistStore>(m_marketDatabasePath);
+            QString watchlistError;
+            if (m_watchlistStore->open(&watchlistError)) {
+                m_watchlistWorkspace = std::make_unique<application::WatchlistWorkspace>(
+                    *m_watchlistStore, *m_marketStore);
+            }
             m_marketIngestion = std::make_unique<services::MarketDataIngestionService>(*m_marketStore);
             m_yahooPipeline = std::make_unique<providers::YahooPipeline>();
             m_yahooProvider = std::make_unique<providers::YahooMarketDataProvider>(*m_yahooPipeline);
@@ -403,6 +411,9 @@ application::EconomicDatasetCatalogQuery* AppCompositionRoot::economicDatasetCat
 }
 application::MacroCalendarQuery* AppCompositionRoot::macroCalendarQuery() {
     return m_macroCalendarQuery.get();
+}
+application::WatchlistWorkspace* AppCompositionRoot::watchlistWorkspace() {
+    return m_watchlistWorkspace.get();
 }
 
 } // namespace oqt::app
