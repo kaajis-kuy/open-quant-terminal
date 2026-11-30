@@ -55,3 +55,9 @@ The regression tests are authored but have NOT completed verification. A push-tr
 - Perform static review of the final diff and documentation.
 - Open a separate implementation PR only when the slice is ready for review; keep it Draft/Open/Unmerged pending explicit maintainer acceptance.
 - Do not merge without separate explicit authorization.
+
+## Batch 4H-2 continuation
+
+The original SMA/EMA-only slice has since been extended with generic indicator contracts and a price-series adapter. See `docs/implementation/BATCH_4H_2_GENERIC_INDICATOR_CONTRACTS.md` for the complete 4H-2 record. The chart now stores generic timestamped output series internally while preserving the existing SMA/EMA setter as an adapter. Generic price series are validated against the chart's exact chronological timestamp axis.
+
+This does not add new indicator formulas or separate pane rendering. The full 50+ indicator and UI parity target remains outstanding. The new 4H-2 test sources are authored but not intentionally run; the successful automatic workflow #881 ran on earlier documentation commit `1433f9b`, before this code was pushed, so it is not verification evidence for 4H-2.
