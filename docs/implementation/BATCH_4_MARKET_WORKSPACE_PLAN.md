@@ -1,7 +1,7 @@
 # Batch 4 — Shared Research UI & Market Workspace
 
 - Date: 2026-11-29
-- Status: Batch 4A and Batch 4B accepted; Batch 4C source audit drafted and awaiting maintainer review.
+- Status: Batch 4A and Batch 4B accepted; Batch 4C implementation in progress.
 - Roadmap mapping: R2 — Shared research UI and market workspace.
 - Planning/audit branch: `planning/batch-4-market-workspace`.
 - Accepted Batch 4A baseline: `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
@@ -139,3 +139,13 @@ Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62b
 - Proposed 4C: canonical-instrument watchlists; local threshold-crossing rules scoped to provider/instrument/interval; deterministic on-demand evaluation against persisted closes; idempotent local event history; reuse Market DB with forward-only v3 migration if tables are added.
 - No polling, automatic refresh, network calls during evaluation, external notifications, broker/live-trading actions, Economic DB changes or Batch 4D scope.
 - Implementation has not started. Awaiting maintainer review/approval of the audit boundary.
+
+
+## 14. Batch 4C implementation progress (2026-11-30)
+
+- Added validated domain models for watchlists, canonical instrument membership, local alert rules and alert events; deterministic cross-above/cross-below evaluation uses ordered candle timestamps and strict threshold-cross semantics.
+- Added Market SQLite schema v3 migration with local watchlists, membership, alert rules and idempotent event tables. Foreign keys cascade membership/rules/events safely; indexes and checks constrain local data. Migration is forward-only and preserves existing instrument/series tables.
+- Added `SqliteWatchlistStore` for local CRUD and idempotent event persistence, plus `WatchlistWorkspace` application use cases. Explicit evaluation pages persisted bars in bounded batches, oldest-to-newest, and does not invoke providers or refresh.
+- Added a Watchlists & Alerts UI panel with CRUD, rule enable/disable/delete, explicit saved-data evaluation and local history; it is added to the shell only when the Market module initializes the workspace.
+- Added tests for domain validation/crossings, SQLite CRUD/event idempotency, v2-to-v3 preservation, composition-root availability and explicit persisted-data evaluation.
+- Current status: implementation is committed on `feature/batch-4c-watchlists-alerts`; build/test CI verification pending. No PR merge performed.
