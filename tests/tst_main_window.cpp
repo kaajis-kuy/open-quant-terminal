@@ -1052,7 +1052,9 @@ private slots:
         auto* smaPeriod = window.findChild<QSpinBox*>(QStringLiteral("marketSmaPeriod"));
         auto* emaEnabled = window.findChild<QCheckBox*>(QStringLiteral("marketEmaEnabled"));
         auto* emaPeriod = window.findChild<QSpinBox*>(QStringLiteral("marketEmaPeriod"));
-        auto* chart = window.findChild<oqt::app::ResearchChartWidget*>(QStringLiteral("marketChart"));
+        auto* chartWidget = window.findChild<QWidget*>(QStringLiteral("marketChart"));
+        QVERIFY(chartWidget);
+        auto* chart = static_cast<oqt::app::ResearchChartWidget*>(chartWidget);
         QVERIFY(smaEnabled);
         QVERIFY(smaPeriod);
         QVERIFY(emaEnabled);
