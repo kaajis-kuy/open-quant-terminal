@@ -161,6 +161,15 @@ void DashboardPanel::buildUi() {
     m_sourceStatus->setObjectName(QStringLiteral("dashboardSourceStatus"));
     root->addWidget(m_sourceStatus);
 
+    m_tickerBar = new QFrame(this);
+    m_tickerBar->setObjectName(QStringLiteral("dashboardTickerBar"));
+    m_tickerBar->setStyleSheet(QStringLiteral(
+        "QFrame#dashboardTickerBar { background:#111821; border:1px solid #283444; border-radius:3px; }"));
+    m_tickerLayout = new QHBoxLayout(m_tickerBar);
+    m_tickerLayout->setContentsMargins(9, 5, 9, 5);
+    m_tickerLayout->setSpacing(16);
+    root->addWidget(m_tickerBar);
+
     m_grid = new QGridLayout;
     m_grid->setContentsMargins(0, 0, 0, 0);
     m_grid->setHorizontalSpacing(9);
@@ -292,12 +301,14 @@ void DashboardPanel::refreshMarketTile() {
     m_chartSeries->clear();
     if (!m_marketCatalog) {
         m_marketSummary->setText(QStringLiteral("Market module unavailable"));
+        refreshTickerBar({});
         return;
     }
     QString error;
     const auto page = m_marketCatalog->execute({}, 100, 0, &error);
     if (!page) {
         m_marketSummary->setText(QStringLiteral("Catalog unavailable: %1").arg(error));
+        refreshTickerBar({});
         return;
     }
     m_marketTable->setRowCount(page->entries.size());
@@ -319,6 +330,68 @@ void DashboardPanel::refreshMarketTile() {
         .arg(page->entries.size())
         .arg(page->hasMore ? QStringLiteral("  ·  more available") : QString()));
     m_marketTable->resizeRowsToContents();
+    refreshTickerBar(page->entries);
+}
+
+
+void DashboardPanel::refreshTickerBar(
+    const QVector<oqt::data::MarketInstrumentCatalogEntry>& entries) {
+    while (auto* item = m_tickerLayout->takeAt(0)) {
+        if (auto* widget = item->widget()) delete widget;
+        delete item;
+    }
+    auto* heading = new QLabel(QStringLiteral("LOCAL TAPE"), m_tickerBar);
+    heading->setStyleSheet(QStringLiteral("color:#8294a8;font-size:10px;font-weight:700;"));
+    m_tickerLayout->addWidget(heading);
+
+    if (!m_marketQuery || entries.isEmpty()) {
+        auto* empty = new QLabel(QStringLiteral("No persisted market series available"), m_tickerBar);
+        empty->setStyleSheet(QStringLiteral("color:#8294a8;"));
+        m_tickerLayout->addWidget(empty, 1);
+        return;
+    }
+
+    int shown = 0;
+    for (const auto& entry : entries) {
+        if (shown >= 5) break;
+        if (entry.candleCount <= 0) continue;
+        QString error;
+        const qint64 offset = qMax<qint64>(0, entry.candleCount - 2);
+        const auto model = m_marketQuery->execute(entry.providerId, entry.instrumentId,
+                                                   entry.interval, &error, 2, offset);
+        if (!model || model->series.bars.isEmpty()) continue;
+        const auto& latest = model->series.bars.constLast();
+        QString changeText = QStringLiteral("n/a");
+        bool positive = true;
+        if (model->series.bars.size() >= 2) {
+            const double previous = model->series.bars.at(model->series.bars.size() - 2).close;
+            if (previous != 0.0) {
+                const double change = ((latest.close - previous) / previous) * 100.0;
+                positive = change >= 0.0;
+                changeText = QStringLiteral("%1%2%")
+                    .arg(change >= 0.0 ? QStringLiteral("+") : QString())
+                    .arg(QString::number(change, 'f', 2));
+            }
+        }
+        auto* ticker = new QLabel(QStringLiteral("%1  %2  %3")
+            .arg(entry.instrumentId)
+            .arg(QString::number(latest.close, 'g', 8))
+            .arg(changeText), m_tickerBar);
+        ticker->setToolTip(QStringLiteral("%1 · %2 · %3 · stored %4 UTC")
+            .arg(entry.providerId, entry.instrumentId, entry.interval,
+                 latest.timestampUtc.toUTC().toString(Qt::ISODate)));
+        ticker->setStyleSheet(QStringLiteral("color:%1;font-weight:600;")
+            .arg(positive ? QStringLiteral("#39c68a") : QStringLiteral("#ed7777")));
+        m_tickerLayout->addWidget(ticker);
+        ++shown;
+    }
+    if (shown == 0) {
+        auto* empty = new QLabel(QStringLiteral("No stored bars available"), m_tickerBar);
+        empty->setStyleSheet(QStringLiteral("color:#8294a8;"));
+        m_tickerLayout->addWidget(empty, 1);
+    } else {
+        m_tickerLayout->addStretch(1);
+    }
 }
 
 void DashboardPanel::refreshWatchlistTile() {
