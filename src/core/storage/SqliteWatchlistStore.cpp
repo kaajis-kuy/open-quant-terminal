@@ -71,7 +71,7 @@ bool SqliteWatchlistStore::open(QString* errorMessage) {
     }
     busyTimeout.finish();
     QSqlQuery foreignKeys(m_database);
-    if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON")))
+    if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON"))) {
         setError(errorMessage, queryError(foreignKeys));
         return false;
     }
