@@ -6,8 +6,9 @@
 #include <QComboBox>
 #include <QDateTime>
 #include <QFrame>
-#include <QGridLayout>
+#include <QDockWidget>
 #include <QHeaderView>
+#include <QMainWindow>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -90,7 +91,32 @@ DashboardPanel::DashboardPanel(
       m_marketQuery(marketQuery),
       m_watchlists(watchlists) {
     setObjectName(QStringLiteral("dashboardPanel"));
+    const QByteArray savedState = QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
     buildUi();
+    bool restored = false;
+    if (!savedState.isEmpty()) {
+        restored = m_workspace->restoreState(savedState, 1);
+        if (!restored) {
+            applyTileVisibility();
+        } else {
+            // restoreState also restores dock visibility. The explicit
+            // visibility preference remains authoritative across restarts.
+            const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
+                                       QStringLiteral("watchlists"), QStringLiteral("alerts")};
+            const QStringList visible = QSettings().value(
+                QStringLiteral("dashboard/visibleTiles"), defaults).toStringList();
+            m_applyingLayout = true;
+            for (const auto& id : defaults) {
+                if (auto* dock = m_docks.value(id, nullptr))
+                    dock->setVisible(visible.contains(id));
+            }
+            m_applyingLayout = false;
+        }
+        const QByteArray geometry = QSettings().value(QStringLiteral("dashboard/dockGeometry/v1")).toByteArray();
+        if (!geometry.isEmpty()) m_workspace->restoreGeometry(geometry);
+    }
+    m_layoutReady = true;
+    if (savedState.isEmpty() || !restored) saveDockLayout();
     refresh();
 }
 
@@ -126,6 +152,7 @@ void DashboardPanel::buildUi() {
     toolbar->addStretch(1);
 
     auto* tilesButton = new QPushButton(QStringLiteral("PANELS  ▾"), this);
+    tilesButton->setObjectName(QStringLiteral("dashboardPanelsButton"));
     auto* tilesMenu = new QMenu(tilesButton);
     const QStringList ids{QStringLiteral("market"), QStringLiteral("chart"),
                           QStringLiteral("watchlists"), QStringLiteral("alerts")};
@@ -152,6 +179,23 @@ void DashboardPanel::buildUi() {
     tilesButton->setMenu(tilesMenu);
     toolbar->addWidget(tilesButton);
 
+    auto* resetButton = new QPushButton(QStringLiteral("RESET LAYOUT"), this);
+    resetButton->setObjectName(QStringLiteral("dashboardResetLayout"));
+    connect(resetButton, &QPushButton::clicked, this, [this] {
+        QSettings settings;
+        settings.remove(QStringLiteral("dashboard/dockState/v1"));
+        settings.remove(QStringLiteral("dashboard/dockGeometry/v1"));
+        settings.setValue(QStringLiteral("dashboard/tileOrder"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+        settings.setValue(QStringLiteral("dashboard/visibleTiles"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+        applyTileVisibility();
+        saveDockLayout();
+    });
+    toolbar->addWidget(resetButton);
+
     auto* refreshButton = new QPushButton(QStringLiteral("REFRESH"), this);
     connect(refreshButton, &QPushButton::clicked, this, &DashboardPanel::refresh);
     toolbar->addWidget(refreshButton);
@@ -170,11 +214,18 @@ void DashboardPanel::buildUi() {
     m_tickerLayout->setSpacing(16);
     root->addWidget(m_tickerBar);
 
-    m_grid = new QGridLayout;
-    m_grid->setContentsMargins(0, 0, 0, 0);
-    m_grid->setHorizontalSpacing(9);
-    m_grid->setVerticalSpacing(9);
-    root->addLayout(m_grid, 1);
+    m_workspace = new QMainWindow(this);
+    m_workspace->setObjectName(QStringLiteral("dashboardDockHost"));
+    m_workspace->setDockOptions(QMainWindow::AllowNestedDocks
+                                | QMainWindow::AllowTabbedDocks
+                                | QMainWindow::AnimatedDocks
+                                | QMainWindow::GroupedDragging);
+    m_workspace->setStyleSheet(QStringLiteral(
+        "QMainWindow#dashboardDockHost { background:#0d1219; }"
+        "QDockWidget { color:#dce5ef; font-weight:600; }"
+        "QDockWidget::title { background:#202a37; padding:6px; border:1px solid #354354; }"));
+    m_workspace->setCentralWidget(new QWidget(m_workspace));
+    root->addWidget(m_workspace, 1);
 
     QVBoxLayout* body = nullptr;
     m_marketTile = makeTile(this, QStringLiteral("MARKET DATA  /  STORED SERIES"),
@@ -222,26 +273,53 @@ void DashboardPanel::buildUi() {
         QStringLiteral("dashboardAlertTable"));
     body->addWidget(m_alertTable, 1);
 
-    m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnStretch(1, 1);
+    const auto addDock = [this](const QString& id, const QString& title, QFrame* tile) {
+        auto* dock = new QDockWidget(title, m_workspace);
+        dock->setObjectName(QStringLiteral("dashboardDock_") + id);
+        dock->setFeatures(QDockWidget::DockWidgetMovable
+                          | QDockWidget::DockWidgetFloatable
+                          | QDockWidget::DockWidgetClosable);
+        dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+        dock->setWidget(tile);
+        m_docks.insert(id, dock);
+        m_workspace->addDockWidget(Qt::LeftDockWidgetArea, dock);
+        connect(dock, &QDockWidget::visibilityChanged, this, [this, id](bool visible) {
+            if (m_applyingLayout) return;
+            QSettings settings;
+            QStringList ids = settings.value(QStringLiteral("dashboard/visibleTiles"),
+                QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                            QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+            if (visible && !ids.contains(id)) ids.append(id);
+            if (!visible) ids.removeAll(id);
+            settings.setValue(QStringLiteral("dashboard/visibleTiles"), ids);
+            saveDockLayout();
+        });
+        connect(dock, &QDockWidget::dockLocationChanged, this, [this] { saveDockLayout(); });
+        connect(dock, &QDockWidget::topLevelChanged, this, [this] { saveDockLayout(); });
+        return dock;
+    };
+    auto* marketDock = addDock(QStringLiteral("market"), QStringLiteral("MARKET CATALOG"), m_marketTile);
+    auto* chartDock = addDock(QStringLiteral("chart"), QStringLiteral("MARKET CHART"), m_chartTile);
+    auto* watchlistDock = addDock(QStringLiteral("watchlists"), QStringLiteral("WATCHLISTS"), m_watchlistTile);
+    auto* alertDock = addDock(QStringLiteral("alerts"), QStringLiteral("LOCAL ALERTS"), m_alertTile);
+    m_workspace->splitDockWidget(marketDock, chartDock, Qt::Horizontal);
+    m_workspace->splitDockWidget(marketDock, watchlistDock, Qt::Vertical);
+    m_workspace->splitDockWidget(chartDock, alertDock, Qt::Vertical);
     applyTileVisibility();
 }
 
 void DashboardPanel::setTileVisible(const QString& id, bool visible) {
-    QWidget* tile = nullptr;
-    if (id == QStringLiteral("market")) tile = m_marketTile;
-    else if (id == QStringLiteral("chart")) tile = m_chartTile;
-    else if (id == QStringLiteral("watchlists")) tile = m_watchlistTile;
-    else if (id == QStringLiteral("alerts")) tile = m_alertTile;
-    if (!tile) return;
-    tile->setVisible(visible);
-    QStringList visibleIds = QSettings().value(QStringLiteral("dashboard/visibleTiles"),
+    auto* dock = m_docks.value(id, nullptr);
+    if (!dock) return;
+    dock->setVisible(visible);
+    QSettings settings;
+    QStringList ids = settings.value(QStringLiteral("dashboard/visibleTiles"),
         QStringList{QStringLiteral("market"), QStringLiteral("chart"),
                     QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
-    if (visible && !visibleIds.contains(id)) visibleIds.append(id);
-    if (!visible) visibleIds.removeAll(id);
-    QSettings().setValue(QStringLiteral("dashboard/visibleTiles"), visibleIds);
-    applyTileVisibility();
+    if (visible && !ids.contains(id)) ids.append(id);
+    if (!visible) ids.removeAll(id);
+    settings.setValue(QStringLiteral("dashboard/visibleTiles"), ids);
+    saveDockLayout();
 }
 
 void DashboardPanel::moveTile(const QString& id, int direction) {
@@ -254,12 +332,11 @@ void DashboardPanel::moveTile(const QString& id, int direction) {
     order.swapItemsAt(index, target);
     QSettings().setValue(QStringLiteral("dashboard/tileOrder"), order);
     applyTileVisibility();
+    saveDockLayout();
 }
 
 void DashboardPanel::applyTileVisibility() {
-    const QStringList visible = QSettings().value(QStringLiteral("dashboard/visibleTiles"),
-        QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                    QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+    m_applyingLayout = true;
     const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
                                QStringLiteral("watchlists"), QStringLiteral("alerts")};
     const QStringList savedOrder = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
@@ -268,24 +345,43 @@ void DashboardPanel::applyTileVisibility() {
         if (defaults.contains(id) && !order.contains(id)) order.append(id);
     for (const auto& id : defaults)
         if (!order.contains(id)) order.append(id);
-    const QMap<QString, QFrame*> tiles{
-        {QStringLiteral("market"), m_marketTile},
-        {QStringLiteral("chart"), m_chartTile},
-        {QStringLiteral("watchlists"), m_watchlistTile},
-        {QStringLiteral("alerts"), m_alertTile}
-    };
-    for (auto* tile : tiles) {
-        m_grid->removeWidget(tile);
-        tile->hide();
+
+    // Rebuild the documented 2x2 default arrangement. User docking changes
+    // are restored from the versioned native QMainWindow state below.
+    for (const auto& id : defaults) {
+        auto* dock = m_docks.value(id, nullptr);
+        if (dock) {
+            dock->setFloating(false);
+            m_workspace->removeDockWidget(dock);
+        }
     }
-    int position = 0;
     for (const auto& id : order) {
-        if (!tiles.contains(id) || !visible.contains(id)) continue;
-        auto* tile = tiles.value(id);
-        m_grid->addWidget(tile, position / 2, position % 2);
-        tile->show();
-        ++position;
+        auto* dock = m_docks.value(id, nullptr);
+        if (dock) m_workspace->addDockWidget(Qt::LeftDockWidgetArea, dock);
     }
+    if (m_docks.contains(QStringLiteral("market")) && m_docks.contains(QStringLiteral("chart")))
+        m_workspace->splitDockWidget(m_docks.value(QStringLiteral("market")),
+                                     m_docks.value(QStringLiteral("chart")), Qt::Horizontal);
+    if (m_docks.contains(QStringLiteral("market")) && m_docks.contains(QStringLiteral("watchlists")))
+        m_workspace->splitDockWidget(m_docks.value(QStringLiteral("market")),
+                                     m_docks.value(QStringLiteral("watchlists")), Qt::Vertical);
+    if (m_docks.contains(QStringLiteral("chart")) && m_docks.contains(QStringLiteral("alerts")))
+        m_workspace->splitDockWidget(m_docks.value(QStringLiteral("chart")),
+                                     m_docks.value(QStringLiteral("alerts")), Qt::Vertical);
+
+    m_applyingLayout = false;
+    const QStringList visible = QSettings().value(QStringLiteral("dashboard/visibleTiles"), defaults).toStringList();
+    for (const auto& id : defaults) {
+        if (auto* dock = m_docks.value(id, nullptr))
+            dock->setVisible(visible.contains(id));
+    }
+}
+
+void DashboardPanel::saveDockLayout() {
+    if (!m_layoutReady || !m_workspace || m_docks.size() != 4) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("dashboard/dockState/v1"), m_workspace->saveState(1));
+    settings.setValue(QStringLiteral("dashboard/dockGeometry/v1"), m_workspace->saveGeometry());
 }
 
 void DashboardPanel::refresh() {

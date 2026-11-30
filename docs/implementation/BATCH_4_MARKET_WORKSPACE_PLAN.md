@@ -1,7 +1,7 @@
 # Batch 4 — Shared Research UI & Market Workspace
 
 - Date: 2026-11-29
-- Status: Batch 4A and Batch 4B accepted; Batch 4C implementation in progress.
+- Status: Batch 4A–4D accepted; Batch 4E implementation verified by exact-head CI and awaiting explicit maintainer acceptance.
 - Roadmap mapping: R2 — Shared research UI and market workspace.
 - Planning/audit branch: `planning/batch-4-market-workspace`.
 - Accepted Batch 4A baseline: `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
@@ -97,9 +97,9 @@ Keep the work as cohesive vertical slices; do not implement all R2 features in o
 - [x] Dedicated 4B branch/PR stacked on Batch 4A; PR #25 remains isolated.
 - [x] Batch 4B exact-head PR CI passed Configure, Build and Run tests: 34/34 (2026-11-30).\n- [x] Batch 4B explicitly accepted by maintainer on 2026-11-30; PR #27 remains Draft/Open/Unmerged.
 
-## 7. Current next action
+## 7. Historical next action (superseded)
 
-Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62bcbfca8cb79990` passed PR workflow #46340186205 (Configure/Build/Run tests; 34/34). Maintainer accepted 4B. PR #27 remains Draft/Open/Unmerged. Batch 4C source audit now begins on `feature/batch-4c-watchlists-alerts`; no implementation starts until the audit boundary is documented.
+The original next action after Batch 4B was to audit and implement Batch 4C. That work was completed and accepted, followed by accepted Batch 4D. Current status and next action are recorded in Section 18.
 
 ## 8. Batch 4B implementation verification (2026-11-30)
 
@@ -171,3 +171,26 @@ Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62b
 - Current layout uses a two-column grid. Drag/resize/docking, named templates, ticker bar and command palette are not implemented in this initial slice and require a separate incremental plan/test.
 - Added `tst_dashboard_panel` for tile creation, honest source status, visibility restore and persisted tile ordering.
 - Current branch head after these changes: `c8038b821aa7ae25fa4a8c5d431ad41dbfd82598`. Exact-head CI is running; do not claim build/test success until confirmed.
+
+
+## 17. Batch 4E — Native Qt dock workspace implementation and verification (2026-11-30)
+
+- Source audit: `docs/implementation/BATCH_4E_TERMINAL_WORKSPACE_AUDIT.md`; audit PR #30. Maintainer explicitly approved native Qt docking on 2026-11-30.
+- Implementation branch: `feature/batch-4e-native-dock-workspace`; PR #31 targets accepted Batch 4D branch and remains Draft/Open/Unmerged.
+- Replaced the fixed two-column dashboard grid with a nested native Qt `QMainWindow` dock host. The four existing panels are `QDockWidget` instances: Market Catalog, Market Chart, Watchlists and Local Alerts.
+- Panels support moving, floating, closing, resizing, docking in supported areas and tabification. No third-party docking dependency.
+- Persisted dock state and geometry in versioned local QSettings keys `dashboard/dockState/v1` and `dashboard/dockGeometry/v1`; retained `dashboard/visibleTiles` and `dashboard/tileOrder`; added Reset Layout.
+- Existing application query boundaries and local/read-only semantics are unchanged. Explorer, Economic Explorer, Macro Calendar and Watchlists tabs are unchanged. No schema migration, network polling, live quotes, external notifications or trading behavior.
+- A visibility restore regression was found during CI: Qt `restoreState()` could override `dashboard/visibleTiles`. Commit `9331a9adaca64740e47b77ff7afb813a11a71547` reapplies saved visibility after dock-state restoration and repairs invalid state.
+- Dashboard tests cover dock capabilities, floating-state persistence, hidden-panel restoration and reset behavior.
+- Exact code HEAD `9331a9adaca64740e47b77ff7afb813a11a71547`: Push workflow #46366070560 SUCCESS; PR workflow #46366076883 SUCCESS; Linux / Qt 6.8.3 Configure and Build succeeded; CTest 38/38 passed, 0 failed.
+- Fincept is used only as a high-level UX reference; no source, assets, fonts, branding or Enterprise-only materials were copied.
+- Status: implementation and exact-head CI verification complete; awaiting explicit maintainer acceptance. PR #31 remains Draft/Open/Unmerged; no merge was performed.
+
+## 18. Current status and next action
+
+- Accepted: Batch 4A, 4B, 4C and 4D.
+- Batch 4E implementation has passed exact-head Push and PR CI on commit `9331a9adaca64740e47b77ff7afb813a11a71547`, with CTest 38/38.
+- Documentation is being synchronized on the Batch 4E implementation branch. Documentation-only commits will trigger CI again and must be verified at their exact resulting HEAD.
+- Next action after documentation verification: present Batch 4E for explicit maintainer acceptance. Do not merge PR #31 without separate explicit authorization.
+- X230 integrated performance profiling remains deferred until the release-candidate stage after Batch 6.

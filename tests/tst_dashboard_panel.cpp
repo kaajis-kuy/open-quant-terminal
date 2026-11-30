@@ -2,7 +2,9 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDockWidget>
 #include <QFrame>
+#include <QMainWindow>
 #include <QLabel>
 #include <QMenu>
 #include <QPushButton>
@@ -54,15 +56,68 @@ private slots:
         QSettings().setValue(QStringLiteral("dashboard/visibleTiles"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart")});
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
-        QVERIFY(!panel.findChild<QFrame*>(QStringLiteral("dashboardMarketTile"))->isHidden());
-        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile"))->isHidden());
-        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile"))->isHidden());
+        auto* marketDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
+        auto* watchlistDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"));
+        auto* alertDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"));
+        QVERIFY(marketDock);
+        QVERIFY(watchlistDock);
+        QVERIFY(alertDock);
+        QVERIFY(!marketDock->isHidden());
+        QVERIFY(watchlistDock->isHidden());
+        QVERIFY(alertDock->isHidden());
+    }
+
+    void nativeDockPanelsSupportFloatingAndPersistState() {
+        QSettings().clear();
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        auto* host = panel.findChild<QMainWindow*>(QStringLiteral("dashboardDockHost"));
+        QVERIFY(host);
+        auto* marketDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
+        auto* chartDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_chart"));
+        QVERIFY(marketDock);
+        QVERIFY(chartDock);
+        QVERIFY(marketDock->features().testFlag(QDockWidget::DockWidgetMovable));
+        QVERIFY(marketDock->features().testFlag(QDockWidget::DockWidgetFloatable));
+        QVERIFY(host->dockWidgetArea(marketDock) != Qt::NoDockWidgetArea);
+
+        panel.show();
+        QCoreApplication::processEvents();
+        marketDock->setFloating(true);
+        QCoreApplication::processEvents();
+        QVERIFY(marketDock->isFloating());
+        QVERIFY(!QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray().isEmpty());
+
+        oqt::app::DashboardPanel restored(nullptr, nullptr, nullptr);
+        auto* restoredMarket = restored.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
+        QVERIFY(restoredMarket);
+        QVERIFY(restoredMarket->isFloating());
+    }
+
+    void resetLayoutRestoresDockedDefault() {
+        QSettings().clear();
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        auto* marketDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
+        QVERIFY(marketDock);
+        marketDock->setFloating(true);
+        QCoreApplication::processEvents();
+        QVERIFY(marketDock->isFloating());
+
+        auto* reset = panel.findChild<QPushButton*>(QStringLiteral("dashboardResetLayout"));
+        QVERIFY(reset);
+        reset->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!marketDock->isFloating());
+        QVERIFY(!marketDock->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_chart"))->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"))->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"))->isHidden());
+        QVERIFY(!QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray().isEmpty());
     }
 
     void tileOrderCanBeChangedAndPersisted() {
         QSettings().clear();
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
-        auto* button = panel.findChild<QPushButton*>();
+        auto* button = panel.findChild<QPushButton*>(QStringLiteral("dashboardPanelsButton"));
         QVERIFY(button);
         QMenu* panelMenu = button->menu();
         QVERIFY(panelMenu);
