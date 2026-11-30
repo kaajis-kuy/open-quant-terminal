@@ -1,7 +1,7 @@
 # Batch 4 — Shared Research UI & Market Workspace
 
 - Date: 2026-11-29
-- Status: Batch 4A and Batch 4B accepted; Batch 4C source audit in progress.
+- Status: Batch 4A and Batch 4B accepted; Batch 4C source audit drafted and awaiting maintainer review.
 - Roadmap mapping: R2 — Shared research UI and market workspace.
 - Planning/audit branch: `planning/batch-4-market-workspace`.
 - Accepted Batch 4A baseline: `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
@@ -130,3 +130,12 @@ Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62b
 - New Batch 4C branch `feature/batch-4c-watchlists-alerts` was created from the accepted 4B HEAD above.
 - Batch 4C begins with source audit/design only: canonical watchlist membership, local alert rules, deterministic evaluation from persisted Market data, and visible local alert history. No background polling or external notifications by default.
 - Batch 4D remains deferred. X230 integrated profiling remains deferred until after Batch 6 / release-candidate stage.
+
+
+## 13. Batch 4C source audit prepared (2026-11-30)
+
+- Added `docs/implementation/BATCH_4C_WATCHLISTS_LOCAL_ALERTS_AUDIT.md` on `feature/batch-4c-watchlists-alerts` (commit `bb0f106c49f4de0ead2de752d904848a8c59a1c0`).
+- Audit verifies the Market SQLite store is at schema version 2, canonical market series/bars are keyed by provider/instrument/interval and timestamp, and AppCompositionRoot owns the Market store behind application boundaries.
+- Proposed 4C: canonical-instrument watchlists; local threshold-crossing rules scoped to provider/instrument/interval; deterministic on-demand evaluation against persisted closes; idempotent local event history; reuse Market DB with forward-only v3 migration if tables are added.
+- No polling, automatic refresh, network calls during evaluation, external notifications, broker/live-trading actions, Economic DB changes or Batch 4D scope.
+- Implementation has not started. Awaiting maintainer review/approval of the audit boundary.
