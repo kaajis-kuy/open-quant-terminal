@@ -195,6 +195,34 @@ private slots:
         QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
     }
 
+
+    void volumePaneSeriesValidateAlignmentAndPreservePreviousState() {
+        oqt::app::ResearchChartWidget widget;
+        oqt::data::CanonicalMarketBar first;
+        first.timestamp = QDateTime::fromSecsSinceEpoch(100, QTimeZone::UTC);
+        first.open = 10.0; first.high = 12.0; first.low = 9.0; first.close = 11.0;
+        first.volume = 100.0;
+        auto second = first;
+        second.timestamp = QDateTime::fromSecsSinceEpoch(200, QTimeZone::UTC);
+        second.volume = 200.0;
+        widget.setMarketBars({first, second});
+
+        oqt::application::IndicatorOutputSeries obv;
+        obv.outputId = QStringLiteral("obv");
+        obv.label = QStringLiteral("OBV");
+        obv.points = {{first.timestamp, 0.0}, {second.timestamp, 200.0}};
+        QVERIFY(widget.setVolumePaneSeries({obv}));
+
+        obv.points[1].timestamp = first.timestamp;
+        QVERIFY(!widget.setVolumePaneSeries({obv}));
+        obv.points[1].timestamp = second.timestamp;
+        obv.points[1].value = std::numeric_limits<double>::infinity();
+        QVERIFY(!widget.setVolumePaneSeries({obv}));
+
+        widget.setEconomicObservations({});
+        QVERIFY(widget.setVolumePaneSeries({}));
+    }
+
     void switchingChartModesReplacesPreviousData() {
         oqt::app::ResearchChartWidget widget;
         oqt::data::CanonicalMarketBar bar;
