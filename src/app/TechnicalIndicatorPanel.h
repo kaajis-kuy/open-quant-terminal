@@ -194,12 +194,14 @@ private:
         if (index < 0) { m_editingInstanceId.clear(); return; }
         m_selector->setCurrentIndex(index);
         rebuildParameterEditor();
+        m_selector->setEnabled(false);
         m_addButton->setText(QStringLiteral("Apply changes"));
         m_cancelEditButton->show();
     }
 
     void cancelEdit() {
         m_editingInstanceId.clear();
+        m_selector->setEnabled(true);
         m_addButton->setText(QStringLiteral("Add indicator"));
         m_cancelEditButton->hide();
         rebuildParameterEditor();
@@ -211,10 +213,9 @@ private:
             const qsizetype target = i + direction;
             if (target < 0 || target >= m_instances.size()) return;
             m_instances.swapItemsAt(i, target);
-            m_instancesLayout->removeWidget(m_instances.at(i).row);
-            m_instancesLayout->removeWidget(m_instances.at(target).row);
-            m_instancesLayout->insertWidget(i, m_instances.at(i).row);
-            m_instancesLayout->insertWidget(target, m_instances.at(target).row);
+            while (auto* item = m_instancesLayout->takeAt(0)) delete item;
+            for (const auto& instance : m_instances)
+                m_instancesLayout->addWidget(instance.row);
             notifyChanged();
             return;
         }
@@ -313,7 +314,7 @@ private:
                 }
             }
         });
-        QObject::connect(remove, &QPushButton::clicked, this, [this, row] {
+        QObject::connect(remove, &QPushButton::clicked, this, [this, row, instanceId] {
             for (qsizetype i = 0; i < m_instances.size(); ++i) {
                 if (m_instances.at(i).row == row) {
                     m_instances.removeAt(i);
@@ -321,6 +322,7 @@ private:
                 }
             }
             m_instancesLayout->removeWidget(row);
+            m_paneVisibility.remove(instanceId);
             row->deleteLater();
             notifyChanged();
         });
