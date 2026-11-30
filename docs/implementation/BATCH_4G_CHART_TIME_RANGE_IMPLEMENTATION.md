@@ -34,5 +34,5 @@ Per maintainer decision, implementation work proceeds through Batch 6 before the
 
 - Review the implementation diff and test coverage.
 - Complete any follow-up corrections identified during code review.
-- Keep the implementation PR Draft/Open/Unmerged.
+- Open a separate implementation PR when the implementation slice is ready for review; keep it Draft/Open/Unmerged until explicitly accepted.
 - After Batch 6, run the agreed verification plan and record exact environment, commit, build, and test evidence.
