@@ -48,6 +48,9 @@ struct LocalAlertEvent {
     QDateTime candleTimestampUtc;
     double observedClose = 0.0;
     QDateTime evaluatedAtUtc;
+    QString instrumentId;
+    AlertDirection direction = AlertDirection::CrossesAbove;
+    double threshold = 0.0;
 };
 
 [[nodiscard]] QVector<LocalAlertEvent> evaluateLocalAlert(
