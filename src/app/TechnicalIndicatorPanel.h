@@ -272,11 +272,14 @@ private:
         auto* parameterSummary = new QLabel(parameterText(config.parameters), row);
         auto* edit = new QPushButton(QStringLiteral("Edit"), row);
         edit->setObjectName(QStringLiteral("editIndicator_%1").arg(config.instanceId));
-        auto* paneVisible = new QCheckBox(QStringLiteral("Pane"), row);
+        auto* paneVisible = new QCheckBox(QStringLiteral("Pane visible"), row);
         paneVisible->setChecked(true);
+        paneVisible->setVisible(definition->defaultPane != oqt::application::IndicatorPaneKind::Price);
         paneVisible->setObjectName(QStringLiteral("indicatorPaneVisible_%1").arg(config.instanceId));
         auto* up = new QPushButton(QStringLiteral("↑"), row);
+        up->setObjectName(QStringLiteral("moveIndicatorUp_%1").arg(config.instanceId));
         auto* down = new QPushButton(QStringLiteral("↓"), row);
+        down->setObjectName(QStringLiteral("moveIndicatorDown_%1").arg(config.instanceId));
         auto* remove = new QPushButton(QStringLiteral("Remove"), row);
         layout->addWidget(enabled);
         layout->addWidget(parameterSummary, 1);
