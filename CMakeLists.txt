@@ -799,6 +799,12 @@ if(OQT_BUILD_TESTS)
         src/application/MacroCalendarQuery.h
         src/app/AppCompositionRoot.cpp
         src/app/AppCompositionRoot.h
+        src/application/WatchlistWorkspace.cpp
+        src/application/WatchlistWorkspace.h
+        src/core/storage/SqliteWatchlistStore.cpp
+        src/core/storage/SqliteWatchlistStore.h
+        src/core/data/WatchlistData.cpp
+        src/core/data/WatchlistData.h
         src/core/data/MacroEvent.cpp
         src/core/data/MacroEvent.h
         src/core/storage/SqliteMacroEventStore.cpp
