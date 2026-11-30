@@ -49,8 +49,12 @@ QVector<LocalAlertEvent> evaluateLocalAlert(
             ? previous <= rule.threshold && current > rule.threshold
             : previous >= rule.threshold && current < rule.threshold;
         if (crossed) {
-            events.append({rule.id, ordered.at(i).timestamp.toUTC(), current,
-                           evaluatedAtUtc.toUTC()});
+            LocalAlertEvent event{rule.id, ordered.at(i).timestamp.toUTC(), current,
+                                  evaluatedAtUtc.toUTC()};
+            event.instrumentId = rule.instrumentId;
+            event.direction = rule.direction;
+            event.threshold = rule.threshold;
+            events.append(std::move(event));
         }
     }
     return events;
