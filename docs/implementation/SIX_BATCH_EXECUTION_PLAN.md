@@ -96,3 +96,14 @@
 - The existing Batch 4H SMA/EMA implementation is only an initial slice and is not Fincept parity. Revised target is at least 50 named selectable indicators, with grouped categories, multi-output indicator models, overlay and separate oscillator/volume panes, configurable parameters, explicit warm-up/missing-data semantics and deterministic tests.
 - Public Fincept FAQ advertises 50+ indicators; its public EquityTechnicalMath header exposes at least 20 named calculation families. See `docs/implementation/BATCH_4G_STATIC_VERIFICATION_AND_4H_FINCEPT_PARITY.md` for source evidence and proposed 4H-1 through 4H-5 sequence.
 - Preserve independent implementation and licensing boundaries; do not copy Fincept source, assets, branding or Enterprise-only materials.
+
+## 23. Batch 4H-2 — generic indicator contracts and chart-series adapter
+
+- Added application-level metadata for 5 indicator categories, 4 pane kinds, scale policies, series render styles, parameter schemas and multi-output definitions.
+- Added instance configuration, timestamped optional-value output points, output-series descriptors, calculation result/status and explicit ChartModel price/indicator/volume panes.
+- Validation rejects malformed definitions, invalid parameters, duplicate/undeclared/missing outputs, non-finite values not represented as unavailable, non-chronological chart axes and timestamp/length mismatches.
+- ResearchChartWidget now stores price overlays as generic IndicatorOutputSeries. Existing SMA/EMA outputs are adapted to that representation, retaining current UI behavior. A generic price-series setter validates exact timestamp alignment and leaves existing overlays untouched on invalid input.
+- Added tests for contract validation and chart timestamp alignment. They are authored, not intentionally executed for this slice.
+- Detailed record: `docs/implementation/BATCH_4H_2_GENERIC_INDICATOR_CONTRACTS.md`.
+- Workflow #881 was an automatic push-triggered run on earlier documentation commit `1433f9b`; it passed Configure, Build and CTest, but does not verify this 4H-2 code. Do not describe this slice as runtime-verified. Full verification remains deferred until after Batch 6.
+- Next slice: build the indicator registry and implement WMA/HMA/VWMA with known-answer fixtures, then expand multi-output momentum calculations and pane rendering. Keep the 50-indicator parity goal as an explicit checklist; do not claim feature parity until implementation and verification are complete.
