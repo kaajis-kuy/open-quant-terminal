@@ -239,3 +239,10 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Implementation adds pure SMA/EMA calculations and configurable Market Explorer overlays over the bounded, ascending Market chart query.
 - Calculation regression tests and UI/widget tests are authored but not executed. Verification is intentionally deferred until after Batch 6; no passing build/test claim is made.
 - See `docs/implementation/BATCH_4H_MARKET_INDICATORS_IMPLEMENTATION.md` and `docs/implementation/SIX_BATCH_EXECUTION_PLAN.md` for scope and details.
+
+
+## Batch 4G / 4H parity review — 2026-11-30
+
+- Batch 4G source-level review found no blocker in independent chart date ranges, ascending chronological queries, 5,000-row bounds, truncation/status/provenance reporting and application query boundaries. Tests remain unexecuted until after Batch 6; do not mark runtime-verified.
+- Batch 4H SMA/EMA is only the first indicator foundation. Revised parity target: at least 50 named selectable technical indicators, grouped by trend, momentum, volatility, volume and price/channel, with multi-output contracts, overlay/oscillator panes, configurable parameters, warm-up/missing-data semantics and deterministic tests.
+- Public Fincept FAQ advertises 50+ indicators; public EquityTechnicalMath source currently exposes at least 20 named calculation families. OQT will implement independently, not copy Fincept code/assets/branding. Detailed evidence and staged plan: `docs/implementation/BATCH_4G_STATIC_VERIFICATION_AND_4H_FINCEPT_PARITY.md`.
