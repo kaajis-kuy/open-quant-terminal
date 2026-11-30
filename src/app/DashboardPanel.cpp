@@ -379,7 +379,7 @@ void DashboardPanel::refreshTickerBar(
             .arg(changeText), m_tickerBar);
         ticker->setToolTip(QStringLiteral("%1 · %2 · %3 · stored %4 UTC")
             .arg(entry.providerId, entry.instrumentId, entry.interval,
-                 latest.timestampUtc.toUTC().toString(Qt::ISODate)));
+                 latest.timestamp.toUTC().toString(Qt::ISODate)));
         ticker->setStyleSheet(QStringLiteral("color:%1;font-weight:600;")
             .arg(positive ? QStringLiteral("#39c68a") : QStringLiteral("#ed7777")));
         m_tickerLayout->addWidget(ticker);
