@@ -91,14 +91,16 @@ DashboardPanel::DashboardPanel(
       m_marketQuery(marketQuery),
       m_watchlists(watchlists) {
     setObjectName(QStringLiteral("dashboardPanel"));
-    buildUi();
     const QByteArray savedState = QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
+    buildUi();
     if (!savedState.isEmpty()) {
         const bool restored = m_workspace->restoreState(savedState, 1);
         if (!restored) applyTileVisibility();
         const QByteArray geometry = QSettings().value(QStringLiteral("dashboard/dockGeometry/v1")).toByteArray();
         if (!geometry.isEmpty()) m_workspace->restoreGeometry(geometry);
     }
+    m_layoutReady = true;
+    if (savedState.isEmpty()) saveDockLayout();
     refresh();
 }
 
@@ -167,6 +169,7 @@ void DashboardPanel::buildUi() {
         settings.remove(QStringLiteral("dashboard/dockState/v1"));
         settings.remove(QStringLiteral("dashboard/dockGeometry/v1"));
         applyTileVisibility();
+        saveDockLayout();
     });
     toolbar->addWidget(resetButton);
 
@@ -198,6 +201,7 @@ void DashboardPanel::buildUi() {
         "QMainWindow#dashboardDockHost { background:#0d1219; }"
         "QDockWidget { color:#dce5ef; font-weight:600; }"
         "QDockWidget::title { background:#202a37; padding:6px; border:1px solid #354354; }"));
+    m_workspace->setCentralWidget(new QWidget(m_workspace));
     root->addWidget(m_workspace, 1);
 
     QVBoxLayout* body = nullptr;
@@ -304,6 +308,7 @@ void DashboardPanel::moveTile(const QString& id, int direction) {
     order.swapItemsAt(index, target);
     QSettings().setValue(QStringLiteral("dashboard/tileOrder"), order);
     applyTileVisibility();
+    saveDockLayout();
 }
 
 void DashboardPanel::applyTileVisibility() {
@@ -345,7 +350,7 @@ void DashboardPanel::applyTileVisibility() {
 }
 
 void DashboardPanel::saveDockLayout() {
-    if (!m_workspace || m_docks.size() != 4) return;
+    if (!m_layoutReady || !m_workspace || m_docks.size() != 4) return;
     QSettings settings;
     settings.setValue(QStringLiteral("dashboard/dockState/v1"), m_workspace->saveState(1));
     settings.setValue(QStringLiteral("dashboard/dockGeometry/v1"), m_workspace->saveGeometry());
