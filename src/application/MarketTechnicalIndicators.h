@@ -1,0 +1,50 @@
+#pragma once
+
+#include "application/MarketMomentumIndicators.h"
+#include "application/MarketTrendIndicators.h"
+
+namespace oqt::application {
+
+class MarketTechnicalIndicators final {
+public:
+    [[nodiscard]] static IndicatorResult calculate(
+        const QVector<oqt::data::CanonicalMarketBar>& bars,
+        const IndicatorInstanceConfig& config) {
+        const auto definition = TechnicalIndicatorRegistry::find(config.indicatorId);
+        if (!definition) {
+            IndicatorResult result;
+            result.instanceId = config.instanceId;
+            result.indicatorId = config.indicatorId;
+            result.status = IndicatorResultStatus::InvalidInput;
+            result.message = QStringLiteral("Unknown indicator id");
+            return result;
+        }
+        switch (definition->category) {
+        case IndicatorCategory::Trend:
+            return MarketTrendIndicators::calculate(bars, config);
+        case IndicatorCategory::Momentum:
+            return MarketMomentumIndicators::calculate(bars, config);
+        default: {
+            IndicatorResult result;
+            result.instanceId = config.instanceId;
+            result.indicatorId = config.indicatorId;
+            result.status = IndicatorResultStatus::InvalidInput;
+            result.message = QStringLiteral("Indicator category is not implemented by this calculator");
+            return result;
+        }
+        }
+    }
+
+    [[nodiscard]] static QVector<IndicatorResult> calculateMany(
+        const QVector<oqt::data::CanonicalMarketBar>& bars,
+        const QVector<IndicatorInstanceConfig>& configurations) {
+        QVector<IndicatorResult> results;
+        results.reserve(configurations.size());
+        for (const auto& config : configurations) {
+            if (config.enabled) results.append(calculate(bars, config));
+        }
+        return results;
+    }
+};
+
+} // namespace oqt::application
