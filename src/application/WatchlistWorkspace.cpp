@@ -58,13 +58,41 @@ bool WatchlistWorkspace::evaluateSavedData(qsizetype* matchedEvents, QString* er
 
     for (const auto& rule : rules) {
         if (!rule.enabled) continue;
-        qint64 offset = 0;
+
+        // Catalog count determines the first (oldest) descending-page offset.
+        // Pages are then consumed oldest-to-newest with bounded memory.
+        qint64 candleCount = -1;
+        qint64 catalogOffset = 0;
+        bool catalogHasMore = true;
+        while (catalogHasMore && candleCount < 0) {
+            auto catalog = m_marketData.loadInstrumentCatalog(
+                rule.instrumentId, 500, catalogOffset, error);
+            if (!catalog) return false;
+            for (const auto& entry : catalog->entries) {
+                if (entry.providerId == rule.providerId
+                    && entry.instrumentId == rule.instrumentId
+                    && entry.interval == rule.interval) {
+                    candleCount = entry.candleCount;
+                    break;
+                }
+            }
+            catalogHasMore = catalog->hasMore;
+            catalogOffset += catalog->pageSize;
+        }
+        if (candleCount < 0) {
+            if (error) *error = QStringLiteral("No persisted market series found for alert rule %1").arg(rule.id);
+            return false;
+        }
+        if (candleCount == 0) continue;
+
+        constexpr qint64 pageSize = 5000;
+        qint64 offset = ((candleCount - 1) / pageSize) * pageSize;
         std::optional<oqt::data::CanonicalMarketBar> previous;
-        bool hasMore = true;
-        while (hasMore) {
+        while (offset >= 0) {
             QString queryError;
             auto page = m_marketData.loadSeriesPage(
-                rule.providerId, rule.instrumentId, rule.interval, 5000, offset, &queryError);
+                rule.providerId, rule.instrumentId, rule.interval,
+                static_cast<qsizetype>(pageSize), offset, &queryError);
             if (!page) {
                 if (error) *error = queryError.isEmpty()
                     ? QStringLiteral("Could not read persisted market bars for alert rule %1").arg(rule.id)
@@ -81,12 +109,10 @@ bool WatchlistWorkspace::evaluateSavedData(qsizetype* matchedEvents, QString* er
 
             if (!page->series.bars.isEmpty())
                 previous = page->series.bars.last();
-            hasMore = page->hasMore;
-            offset += page->pageSize;
-            if (matchedEvents) *matchedEvents += events.size();
+            if (offset == 0) break;
+            offset = qMax<qint64>(0, offset - pageSize);
         }
-    }
-    if (error) error->clear();
+    }    if (error) error->clear();
     return true;
 }
 
