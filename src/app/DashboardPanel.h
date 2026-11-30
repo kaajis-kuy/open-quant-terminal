@@ -11,6 +11,7 @@ class QFrame;
 class QLabel;
 class QTableWidget;
 class QGridLayout;
+class QHBoxLayout;
 
 namespace oqt::app {
 
