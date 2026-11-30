@@ -128,3 +128,14 @@
 - No UI catalog integration, oscillator pane rendering, histogram renderer or parity claim in this slice.
 - Runtime/build/CTest/CI intentionally deferred until after Batch 6. Do not ask the maintainer to run X230 tests before that gate.
 - Detail: `docs/implementation/BATCH_4H_4_MOMENTUM_INDICATORS.md`.
+
+
+## 26. Batch 4H-4B — Indicator catalog and multi-pane chart integration
+
+- Registry-driven indicator selection and parameter form generated from definition metadata.
+- Multiple active indicator instances, per-instance enable/disable and remove controls.
+- Trend and momentum calculation dispatcher integrated into Market Explorer; legacy SMA/EMA controls preserved.
+- RSI/MACD rendered in separate oscillator panes; MACD histogram bars and MACD/signal lines share a pane. Fixed RSI scale 0–100; MACD independent zero-centered scale.
+- Added UI catalog, dispatcher and chart pane test sources. Tests authored only; not intentionally run. No build/CTest pass is claimed.
+- In-place parameter editing, pane reorder/visibility/resize, area/step/point styles and remaining 50+ catalog definitions are future work.
+- Verification remains deferred until after Batch 6. Detail: `docs/implementation/BATCH_4H_4B_INDICATOR_CATALOG_AND_PANES.md`.
