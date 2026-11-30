@@ -1080,7 +1080,7 @@ void MainWindow::loadMarketChart() {
         return;
     }
 
-    auto specification = m_marketFilterPanel->specification(5000, 0);
+    oqt::application::ExplorerQuerySpecification specification;
     specification.domain = oqt::application::ExplorerDomain::Market;
     specification.pageSize = 5000;
     specification.offset = 0;
@@ -1140,7 +1140,7 @@ void MainWindow::loadEconomicChart() {
         return;
     }
 
-    auto specification = m_economicFilterPanel->specification(5000, 0);
+    oqt::application::ExplorerQuerySpecification specification;
     specification.domain = oqt::application::ExplorerDomain::Economic;
     specification.pageSize = 5000;
     specification.offset = 0;
