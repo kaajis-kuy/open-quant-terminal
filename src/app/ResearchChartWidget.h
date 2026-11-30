@@ -14,6 +14,7 @@
 #include <QSizePolicy>
 #include <QWidget>
 
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -190,7 +191,9 @@ private:
                 }
             }
         }
-        if (!std::isfinite(minPrice) || !std::isfinite(maxPrice)) {
+        if (minPrice == std::numeric_limits<double>::max() ||
+            maxPrice == std::numeric_limits<double>::lowest() ||
+            !std::isfinite(minPrice) || !std::isfinite(maxPrice) || minPrice > maxPrice) {
             painter.setPen(palette().mid().color());
             painter.drawText(priceArea, Qt::AlignCenter, QStringLiteral("No finite market prices"));
             return;
