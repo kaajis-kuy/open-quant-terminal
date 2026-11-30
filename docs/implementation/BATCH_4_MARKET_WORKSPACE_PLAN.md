@@ -206,3 +206,16 @@ The original next action after Batch 4B was to audit and implement Batch 4C. Tha
 - FX is deferred: current Yahoo provider descriptor only declares historical OHLCV for equity/ETF/index. No FX operation or asset class is declared; a separate provider/source terms audit is required.
 - No code, schema, provider, network polling, streaming, trading or third-party dependency has been added. Audit only; await explicit maintainer approval before implementation.
 - PR #32 remains Draft/Open/Unmerged; no merge.
+
+
+## 20. Batch 4F implementation — Local Market Overview & Pulse (2026-11-30)
+
+- Audit PR #32 passed both Push and PR CI; maintainer approved the audit and implementation scope.
+- Implementation PR: [#33](https://github.com/kaajis-kuy/open-quant-terminal/pull/33), branch `feature/batch-4f-market-overview-pulse`.
+- Application boundary: new `MarketOverviewQuery` takes persisted catalog entries and uses an injected series loader. The composition root reads at most two latest stored candles per selected series; Dashboard UI does not receive SQLite stores or provider clients.
+- Read model: deterministic ordering; max 50 results; latest/previous close; percentage change only for finite close values and non-zero previous close; explicit unavailable reason; provider/instrument/interval/currency; candle and retrieval timestamps; quality and empty/partial/failed/unavailable states.
+- UI: fifth native Qt dock panel, max 20 of first 50 catalog entries, persisted-data-only / NOT LIVE labeling. Existing panels and other tabs remain unchanged.
+- Settings: legacy four-panel visibility/order settings migrate to layout version 2 and include the new dock without discarding existing preferences.
+- Tests added: `tst_market_overview_query` and expanded `tst_dashboard_panel`.
+- Exclusions retained: FX, provider changes, live quotes, polling/streaming, schema migration, trading/wallet operations, third-party dependencies.
+- Code HEAD `13c31038e53ae3b53bf1e6f98825e03f5f8dd690`; documentation sync CI will be checked at its exact new HEAD. At this point implementation Push/PR CI is still pending/in progress; do not claim tests passed until verified.
