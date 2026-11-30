@@ -160,3 +160,14 @@ Batch 4B is accepted; its latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62b
 - Audit scope: bounded/versioned local dashboard layout, allowlisted reusable tiles, and a Market Overview derived only from persisted Market read models with explicit provenance, freshness, partial, empty and unavailable states.
 - Existing `MainWindow` owns page-specific UI state; `ResearchChartWidget` is reusable but is not a generic tile host. Application Market/Economic read models and `WatchlistWorkspace` are available safe inputs. No existing dashboard layout model/repository was identified in inspected sources.
 - No Batch 4D implementation has started. Await explicit maintainer approval of the audit before coding. FX/live quotes, new providers, polling, AI, external notifications and trading remain excluded.
+
+
+## 16. Batch 4D implementation progress (2026-11-30)
+
+- Maintainer approved the Fincept-inspired UI direction. The public Fincept architecture and dashboard patterns are design references only; no Fincept code, assets, logos, fonts or Enterprise-only materials are reused. Public Fincept repo is AGPL-3.0; future source reuse requires separate license review.
+- Added original `DashboardPanel` and registered it as the first workspace tab.
+- Initial tiles: Market Catalog, Market Chart, Watchlists and Local Alerts. Data comes through existing `MarketInstrumentCatalogQuery`, `MarketExplorerQuery`, `WatchlistWorkspace` and `ResearchChartWidget`.
+- Dark terminal styling, manual refresh, explicit local SQLite / no-network status, tile visibility and ordering persisted through QSettings.
+- Current layout uses a two-column grid. Drag/resize/docking, named templates, ticker bar and command palette are not implemented in this initial slice and require a separate incremental plan/test.
+- Added `tst_dashboard_panel` for tile creation, honest source status, visibility restore and persisted tile ordering.
+- Current branch head after these changes: `c8038b821aa7ae25fa4a8c5d431ad41dbfd82598`. Exact-head CI is running; do not claim build/test success until confirmed.
