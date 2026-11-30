@@ -71,7 +71,11 @@ public:
         QVector<QDateTime> timeAxis;
         timeAxis.reserve(m_bars.size());
         for (const auto& bar : m_bars) timeAxis.append(bar.timestamp);
+        QMap<QString, bool> paneIds;
         for (const auto& pane : panes) {
+            if (pane.id.trimmed().isEmpty() || paneIds.contains(pane.id))
+                return false;
+            paneIds.insert(pane.id, true);
             if (pane.kind == oqt::application::IndicatorPaneKind::Price ||
                 pane.kind == oqt::application::IndicatorPaneKind::Volume)
                 return false;
@@ -87,7 +91,15 @@ public:
     }
 
     [[nodiscard]] qsizetype indicatorPaneCount() const noexcept {
-        return m_indicatorPanes.size();
+        qsizetype count = 0;
+        for (const auto& pane : m_indicatorPanes) if (pane.visible) ++count;
+        return count;
+    }
+    [[nodiscard]] QVector<QString> visibleIndicatorPaneIds() const {
+        QVector<QString> ids;
+        for (const auto& pane : m_indicatorPanes)
+            if (pane.visible) ids.append(pane.id);
+        return ids;
     }
 
     void setEconomicObservations(const QVector<oqt::data::CanonicalObservation>& observations) {
@@ -165,11 +177,14 @@ private:
             return;
         }
 
+        QVector<const oqt::application::ChartPane*> visiblePanes;
+        for (const auto& pane : m_indicatorPanes)
+            if (pane.visible) visiblePanes.append(&pane);
         const qreal volumeHeight = area.height() * 0.14;
-        const qreal oscillatorHeight = m_indicatorPanes.isEmpty() ? 0.0
-            : qMin(area.height() * 0.22, area.height() * 0.38 / m_indicatorPanes.size());
+        const qreal oscillatorHeight = visiblePanes.isEmpty() ? 0.0
+            : qMin(area.height() * 0.22, area.height() * 0.38 / visiblePanes.size());
         const qreal priceHeight = qMax(area.height() * 0.42,
-            area.height() - volumeHeight - oscillatorHeight * m_indicatorPanes.size());
+            area.height() - volumeHeight - oscillatorHeight * visiblePanes.size());
         const QRectF priceArea(area.left(), area.top(), area.width(), priceHeight);
         const qreal oscillatorTop = priceArea.bottom();
         const qreal volumeTop = area.bottom() - volumeHeight;
@@ -244,8 +259,8 @@ private:
         painter.drawText(QRectF(4, priceArea.bottom() - 16, 46, 16), Qt::AlignRight,
                          QString::number(minPrice, 'g', 6));
 
-        for (qsizetype paneIndex = 0; paneIndex < m_indicatorPanes.size(); ++paneIndex) {
-            const auto& pane = m_indicatorPanes.at(paneIndex);
+        for (qsizetype paneIndex = 0; paneIndex < visiblePanes.size(); ++paneIndex) {
+            const auto& pane = *visiblePanes.at(paneIndex);
             const QRectF paneArea(area.left(), oscillatorTop + paneIndex * oscillatorHeight,
                                   area.width(), oscillatorHeight);
             painter.setPen(palette().text().color());
