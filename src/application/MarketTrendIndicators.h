@@ -9,6 +9,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <utility>
 
 namespace oqt::application {
 
@@ -21,7 +22,12 @@ public:
         result.instanceId = config.instanceId;
         result.indicatorId = config.indicatorId;
         result.parameters = config.parameters;
-
+        if (const auto definition = TechnicalIndicatorRegistry::find(config.indicatorId)) {
+            for (const auto& parameter : definition->parameters) {
+                if (!result.parameters.contains(parameter.id))
+                    result.parameters.insert(parameter.id, parameter.defaultValue);
+            }
+        }
         const auto definition = TechnicalIndicatorRegistry::find(config.indicatorId);
         if (!definition) {
             result.status = IndicatorResultStatus::InvalidInput;
