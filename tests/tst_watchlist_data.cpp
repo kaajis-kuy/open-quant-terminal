@@ -2,6 +2,8 @@
 
 #include <QtTest>
 
+#include <limits>
+
 class WatchlistDataTest final : public QObject {
     Q_OBJECT
 private slots:
