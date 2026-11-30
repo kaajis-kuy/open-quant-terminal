@@ -158,7 +158,7 @@ void DashboardPanel::buildUi() {
     root->addLayout(toolbar);
 
     m_sourceStatus = new QLabel(QStringLiteral("SOURCE: LOCAL SQLITE  |  STATUS: WAITING"), this);
-    m_sourceStatus->setObjectName(QStringLiteral("dashboardEyebrow"));
+    m_sourceStatus->setObjectName(QStringLiteral("dashboardSourceStatus"));
     root->addWidget(m_sourceStatus);
 
     m_grid = new QGridLayout;
