@@ -182,6 +182,7 @@ private slots:
         QString error;
         QVERIFY2(composition.initialize(config, &error), qPrintable(error));
         QVERIFY(composition.marketStatus().available);
+        QVERIFY(composition.watchlistWorkspace() != nullptr);
         QVERIFY(composition.economicStatus().available);
         QVERIFY(QFile::exists(composition.marketDatabasePath()));
         QVERIFY(QFile::exists(composition.economicDatabasePath()));
@@ -278,6 +279,7 @@ private slots:
         QString error;
         QVERIFY(composition.initialize(config, &error));
         QVERIFY(!composition.marketStatus().available);
+        QVERIFY(composition.watchlistWorkspace() == nullptr);
         QVERIFY(composition.economicStatus().available);
         QVERIFY(!composition.marketStatus().errorMessage.isEmpty());
         QVERIFY(QFile::exists(composition.economicDatabasePath()));

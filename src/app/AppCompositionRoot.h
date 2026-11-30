@@ -11,6 +11,7 @@
 #include "core/providers/YahooMarketDataProvider.h"
 #include "application/ProviderCatalog.h"
 #include "application/EconomicProviderCatalog.h"
+#include "application/WatchlistWorkspace.h"
 #include "core/services/EconomicDataIngestionService.h"
 #include "core/services/FredEconomicRefreshService.h"
 #include "core/services/MarketDataIngestionService.h"
@@ -19,6 +20,7 @@
 #include "core/storage/SqliteMacroEventStore.h"
 #include "core/storage/SqliteCanonicalDatasetStore.h"
 #include "core/storage/SqliteMarketDataStore.h"
+#include "core/storage/SqliteWatchlistStore.h"
 
 #include <memory>
 
@@ -95,6 +97,7 @@ public:
     [[nodiscard]] application::MarketInstrumentCatalogQuery* marketInstrumentCatalogQuery();
     [[nodiscard]] application::EconomicDatasetCatalogQuery* economicDatasetCatalogQuery();
     [[nodiscard]] application::MacroCalendarQuery* macroCalendarQuery();
+    [[nodiscard]] application::WatchlistWorkspace* watchlistWorkspace();
 
 private:
     void reset();
@@ -110,6 +113,8 @@ private:
     std::unique_ptr<application::EconomicDatasetCatalogQuery> m_economicDatasetCatalogQuery;
     std::unique_ptr<application::MacroCalendarQuery> m_macroCalendarQuery;
     std::unique_ptr<storage::SqliteMarketDataStore> m_marketStore;
+    std::unique_ptr<storage::SqliteWatchlistStore> m_watchlistStore;
+    std::unique_ptr<application::WatchlistWorkspace> m_watchlistWorkspace;
     std::unique_ptr<storage::SqliteCanonicalDatasetStore> m_economicStore;
     std::unique_ptr<storage::SqliteMacroEventStore> m_macroEventStore;
     std::unique_ptr<services::MarketDataIngestionService> m_marketIngestion;

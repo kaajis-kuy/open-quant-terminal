@@ -553,7 +553,7 @@ private slots:
             QSqlQuery query(database);
             QVERIFY(query.exec(QStringLiteral("PRAGMA user_version")));
             QVERIFY(query.next());
-            QCOMPARE(query.value(0).toInt(), 2);
+            QCOMPARE(query.value(0).toInt(), 3);
             database.close();
         }
         QSqlDatabase::removeDatabase(connectionName);
@@ -623,7 +623,7 @@ private slots:
             QSqlQuery query(database);
             QVERIFY(query.exec(QStringLiteral("PRAGMA user_version")));
             QVERIFY(query.next());
-            QCOMPARE(query.value(0).toInt(), 2);
+            QCOMPARE(query.value(0).toInt(), 3);
             database.close();
         }
         QSqlDatabase::removeDatabase(verifyConnection);
