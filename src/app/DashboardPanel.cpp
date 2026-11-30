@@ -93,14 +93,30 @@ DashboardPanel::DashboardPanel(
     setObjectName(QStringLiteral("dashboardPanel"));
     const QByteArray savedState = QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
     buildUi();
+    bool restored = false;
     if (!savedState.isEmpty()) {
-        const bool restored = m_workspace->restoreState(savedState, 1);
-        if (!restored) applyTileVisibility();
+        restored = m_workspace->restoreState(savedState, 1);
+        if (!restored) {
+            applyTileVisibility();
+        } else {
+            // restoreState also restores dock visibility. The explicit
+            // visibility preference remains authoritative across restarts.
+            const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
+                                       QStringLiteral("watchlists"), QStringLiteral("alerts")};
+            const QStringList visible = QSettings().value(
+                QStringLiteral("dashboard/visibleTiles"), defaults).toStringList();
+            m_applyingLayout = true;
+            for (const auto& id : defaults) {
+                if (auto* dock = m_docks.value(id, nullptr))
+                    dock->setVisible(visible.contains(id));
+            }
+            m_applyingLayout = false;
+        }
         const QByteArray geometry = QSettings().value(QStringLiteral("dashboard/dockGeometry/v1")).toByteArray();
         if (!geometry.isEmpty()) m_workspace->restoreGeometry(geometry);
     }
     m_layoutReady = true;
-    if (savedState.isEmpty()) saveDockLayout();
+    if (savedState.isEmpty() || !restored) saveDockLayout();
     refresh();
 }
 
