@@ -168,6 +168,12 @@ void DashboardPanel::buildUi() {
         QSettings settings;
         settings.remove(QStringLiteral("dashboard/dockState/v1"));
         settings.remove(QStringLiteral("dashboard/dockGeometry/v1"));
+        settings.setValue(QStringLiteral("dashboard/tileOrder"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+        settings.setValue(QStringLiteral("dashboard/visibleTiles"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
         applyTileVisibility();
         saveDockLayout();
     });
