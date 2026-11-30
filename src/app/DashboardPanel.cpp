@@ -136,6 +136,7 @@ void DashboardPanel::buildUi() {
     toolbar->addStretch(1);
 
     auto* tilesButton = new QPushButton(QStringLiteral("PANELS  ▾"), this);
+    tilesButton->setObjectName(QStringLiteral("dashboardPanelsButton"));
     auto* tilesMenu = new QMenu(tilesButton);
     const QStringList ids{QStringLiteral("market"), QStringLiteral("chart"),
                           QStringLiteral("watchlists"), QStringLiteral("alerts")};
