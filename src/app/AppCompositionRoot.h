@@ -3,6 +3,7 @@
 #include "application/DataExplorerQueries.h"
 #include "application/MacroCalendarQuery.h"
 #include "application/CatalogQueries.h"
+#include "application/MarketOverviewQuery.h"
 #include "application/RefreshTaskController.h"
 #include "core/providers/FredPipeline.h"
 #include "core/providers/FredEconomicDataProvider.h"
@@ -95,6 +96,7 @@ public:
     [[nodiscard]] application::MarketExplorerQuery* marketExplorerQuery();
     [[nodiscard]] application::EconomicDataExplorerQuery* economicDataExplorerQuery();
     [[nodiscard]] application::MarketInstrumentCatalogQuery* marketInstrumentCatalogQuery();
+    application::MarketOverviewQuery* marketOverviewQuery();
     [[nodiscard]] application::EconomicDatasetCatalogQuery* economicDatasetCatalogQuery();
     [[nodiscard]] application::MacroCalendarQuery* macroCalendarQuery();
     [[nodiscard]] application::WatchlistWorkspace* watchlistWorkspace();
@@ -110,6 +112,7 @@ private:
     std::unique_ptr<application::MarketExplorerQuery> m_marketExplorerQuery;
     std::unique_ptr<application::EconomicDataExplorerQuery> m_economicDataExplorerQuery;
     std::unique_ptr<application::MarketInstrumentCatalogQuery> m_marketInstrumentCatalogQuery;
+    std::unique_ptr<application::MarketOverviewQuery> m_marketOverviewQuery;
     std::unique_ptr<application::EconomicDatasetCatalogQuery> m_economicDatasetCatalogQuery;
     std::unique_ptr<application::MacroCalendarQuery> m_macroCalendarQuery;
     std::unique_ptr<storage::SqliteMarketDataStore> m_marketStore;

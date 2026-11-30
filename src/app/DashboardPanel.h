@@ -3,6 +3,7 @@
 #include "application/CatalogQueries.h"
 #include "application/DataExplorerQueries.h"
 #include "application/WatchlistWorkspace.h"
+#include "application/MarketOverviewQuery.h"
 
 #include <QMap>
 #include <QWidget>
@@ -24,6 +25,7 @@ public:
     DashboardPanel(oqt::application::MarketInstrumentCatalogQuery* marketCatalog,
                    oqt::application::MarketExplorerQuery* marketQuery,
                    oqt::application::WatchlistWorkspace* watchlists,
+                   oqt::application::MarketOverviewQuery* marketOverview = nullptr,
                    QWidget* parent = nullptr);
 
     void refresh();
@@ -36,6 +38,7 @@ private:
     void setTileVisible(const QString& id, bool visible);
     void moveTile(const QString& id, int direction);
     void refreshMarketTile();
+    void refreshOverviewTile();
     void refreshTickerBar(const QVector<oqt::data::MarketInstrumentCatalogEntry>& entries);
     void refreshWatchlistTile();
     void refreshAlertTile();
@@ -45,6 +48,7 @@ private:
     oqt::application::MarketInstrumentCatalogQuery* m_marketCatalog = nullptr;
     oqt::application::MarketExplorerQuery* m_marketQuery = nullptr;
     oqt::application::WatchlistWorkspace* m_watchlists = nullptr;
+    oqt::application::MarketOverviewQuery* m_marketOverview = nullptr;
 
     QMainWindow* m_workspace = nullptr;
     QMap<QString, QDockWidget*> m_docks;
@@ -56,13 +60,16 @@ private:
     QFrame* m_chartTile = nullptr;
     QFrame* m_watchlistTile = nullptr;
     QFrame* m_alertTile = nullptr;
+    QFrame* m_overviewTile = nullptr;
     QLabel* m_marketSummary = nullptr;
     QLabel* m_watchlistSummary = nullptr;
     QLabel* m_alertSummary = nullptr;
+    QLabel* m_overviewSummary = nullptr;
     QLabel* m_sourceStatus = nullptr;
     QTableWidget* m_marketTable = nullptr;
     QTableWidget* m_watchlistTable = nullptr;
     QTableWidget* m_alertTable = nullptr;
+    QTableWidget* m_overviewTable = nullptr;
     QComboBox* m_chartSeries = nullptr;
     QWidget* m_chartWidget = nullptr;
 };

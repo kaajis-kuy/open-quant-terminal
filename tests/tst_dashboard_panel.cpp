@@ -9,6 +9,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QSettings>
+#include <QTableWidget>
 #include <QtTest>
 
 namespace oqt::application {
@@ -46,6 +47,8 @@ private slots:
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardChartTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile")));
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardOverviewTile")));
+        QVERIFY(panel.findChild<QTableWidget*>(QStringLiteral("dashboardOverviewTable")));
         const auto* status = panel.findChild<QLabel*>(QStringLiteral("dashboardSourceStatus"));
         QVERIFY(status);
         QVERIFY(status->text().contains(QStringLiteral("LOCAL SQLITE")));
@@ -59,12 +62,15 @@ private slots:
         auto* marketDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
         auto* watchlistDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"));
         auto* alertDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"));
+        auto* overviewDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_overview"));
         QVERIFY(marketDock);
         QVERIFY(watchlistDock);
         QVERIFY(alertDock);
+        QVERIFY(overviewDock);
         QVERIFY(!marketDock->isHidden());
         QVERIFY(watchlistDock->isHidden());
         QVERIFY(alertDock->isHidden());
+        QVERIFY(overviewDock->isHidden());
     }
 
     void nativeDockPanelsSupportFloatingAndPersistState() {
@@ -111,6 +117,7 @@ private slots:
         QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_chart"))->isHidden());
         QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"))->isHidden());
         QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"))->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_overview"))->isHidden());
         QVERIFY(!QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray().isEmpty());
     }
 

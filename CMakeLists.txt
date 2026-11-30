@@ -30,6 +30,7 @@ add_executable(open-quant-terminal
     src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
+    src/application/MarketOverviewQuery.h
     src/application/WatchlistWorkspace.cpp
     src/application/WatchlistWorkspace.h
     src/application/InstrumentRepository.h
@@ -166,6 +167,17 @@ if(OQT_BUILD_TESTS)
     )
 
     add_test(NAME tst_research_chart_widget COMMAND tst_research_chart_widget)
+
+    add_executable(tst_market_overview_query
+        tests/tst_market_overview_query.cpp
+        src/application/MarketOverviewQuery.h
+        src/core/data/CatalogData.h
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_market_overview_query PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_market_overview_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_market_overview_query COMMAND tst_market_overview_query)
 
     add_executable(tst_dashboard_panel
         tests/tst_dashboard_panel.cpp
