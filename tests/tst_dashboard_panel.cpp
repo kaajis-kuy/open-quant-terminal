@@ -101,13 +101,17 @@ private slots:
         reset->click();
         QCoreApplication::processEvents();
         QVERIFY(!marketDock->isFloating());
+        QVERIFY(!marketDock->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_chart"))->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"))->isHidden());
+        QVERIFY(!panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"))->isHidden());
         QVERIFY(!QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray().isEmpty());
     }
 
     void tileOrderCanBeChangedAndPersisted() {
         QSettings().clear();
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
-        auto* button = panel.findChild<QPushButton*>();
+        auto* button = panel.findChild<QPushButton*>(QStringLiteral("dashboardPanelsButton"));
         QVERIFY(button);
         QMenu* panelMenu = button->menu();
         QVERIFY(panelMenu);
