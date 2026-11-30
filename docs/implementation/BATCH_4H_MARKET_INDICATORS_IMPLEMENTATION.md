@@ -48,7 +48,7 @@ Implementation slice committed on `feature/batch-4h-moving-average-overlays`, ba
 
 ## Verification policy
 
-The regression tests are authored but have NOT been run. Do not trigger CI or request manual X230 testing before Batch 6 is complete. At the agreed post-Batch-6 verification phase, run Configure, Build and the complete CTest suite on the exact implementation PR head; record failures and evidence accurately. No passing result is claimed now.
+The regression tests are authored but have NOT completed verification. A push-triggered GitHub Actions run (#877) was inadvertently started by a documentation commit; Configure passed, Build failed because a UI test used typed `findChild<ResearchChartWidget*>()` on a class without `Q_OBJECT`. This was corrected in commit `664054103c63cd23117505102bb619e9ce3c778f` by finding the object as `QWidget*` before casting. The workflow was not rerun, and CTest was skipped. Avoid deliberate CI reruns or manual X230 testing before Batch 6 is complete. At the agreed post-Batch-6 verification phase, run Configure, Build and the complete CTest suite on the exact implementation PR head; record failures and evidence accurately. No passing result is claimed now.
 
 ## Remaining review
 
