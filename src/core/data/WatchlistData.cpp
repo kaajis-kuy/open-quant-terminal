@@ -20,6 +20,8 @@ QStringList LocalAlertRule::validate() const {
     if (instrumentId.trimmed().isEmpty()) errors.append(QStringLiteral("instrument id is required"));
     if (providerId.trimmed().isEmpty()) errors.append(QStringLiteral("provider id is required"));
     if (interval.trimmed().isEmpty()) errors.append(QStringLiteral("interval is required"));
+    if (direction != AlertDirection::CrossesAbove && direction != AlertDirection::CrossesBelow)
+        errors.append(QStringLiteral("alert direction is not supported"));
     if (!std::isfinite(threshold) || threshold <= 0.0)
         errors.append(QStringLiteral("alert threshold must be finite and greater than zero"));
     return errors;
