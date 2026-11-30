@@ -222,3 +222,16 @@ The original next action after Batch 4B was to audit and implement Batch 4C. Tha
 - CI verification on exact code HEAD: Push run [#46377047119](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377047119) SUCCESS and PR run [#46377054078](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377054078) SUCCESS; Linux / Qt 6.8.3 Configure + Build succeeded; CTest 39/39 passed, 0 failed in both.
 - Test correction: `hiddenTilesAreRestoredFromSettings()` now clears QSettings before configuring its legacy visibility scenario, isolating it from settings written by earlier test cases.
 - Status: implementation verification passed; final documentation synchronization and exact documentation-HEAD CI remain required before requesting maintainer acceptance. PR #33 remains Draft/Open/Unmerged.
+
+
+## 21. Batch 4F acceptance and Batch 4G audit — 2026-11-30
+
+- Maintainer explicitly accepted Batch 4F — Market Overview & Pulse on 2026-11-30.
+- Final documentation-head Push workflow #46378511558 and PR workflow #46378515346 both SUCCESS; Configure/Build passed and CTest was 39/39 with 0 failures in both workflows.
+- Implementation PR #33 remains Draft/Open/Unmerged. No merge was performed.
+- Batch 4G source audit is recorded in `docs/implementation/BATCH_4G_RESEARCH_CHART_CONTROLS_AUDIT.md`, audit PR #34, branch `planning/batch-4g-chart-controls-audit`, based on accepted Batch 4F documentation HEAD `99e35cfd51bcedaf0cfe9928c3eecc560c82bc79`.
+- Findings: `ResearchChartWidget` is reusable and already supports Market candles/volume and Economic lines, but current charts display only the active 200-row table page. No time-range presets/custom range, readable x-axis labels, or viewport/zoom/pan/reset API exists. Auto-fit Y-axis is implicit and has a fixed padding fallback for constant values.
+- Existing `ExplorerQuerySpecification` supports parameterized Market Timestamp and Economic Period comparisons; SQL reads are stable and bounded to a maximum page size of 5,000. This supports a small incremental solution without a new storage schema or provider.
+- Proposed scope: shared validated range contract; practical presets and optional custom range; chart read independent of table pagination but bounded and explicitly marked when truncated; readable date/time ticks; robust auto-fit Y axis; retain Qt painter and avoid new dependency.
+- Advanced drawing tools, technical indicators, linked cursors, logarithmic scale, streaming/live quotes, new providers, schema changes, trading and wallet actions are deferred.
+- Audit only: no implementation changes. Batch 4G implementation requires explicit maintainer approval after review. PR #34 remains Draft/Open/Unmerged.
