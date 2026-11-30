@@ -51,7 +51,8 @@ private slots:
             oqt::application::IndicatorInstanceConfig config;
             config.instanceId = id + QStringLiteral("-instance");
             config.indicatorId = id;
-            config.parameters.insert(QStringLiteral("period"), 5);
+            if (id != QStringLiteral("obv"))
+                config.parameters.insert(QStringLiteral("period"), 5);
             configs.append(config);
         }
         const auto results = oqt::application::MarketTechnicalIndicators::calculateMany(input, configs);
