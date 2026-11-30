@@ -37,6 +37,7 @@ add_executable(open-quant-terminal
     src/application/MarketTrendIndicators.h
     src/application/MarketMomentumIndicators.h
     src/application/MarketVolatilityIndicators.h
+    src/application/MarketVolumeIndicators.h
     src/application/MarketTechnicalIndicators.h
     src/app/TechnicalIndicatorPanel.h
     src/application/WatchlistWorkspace.cpp
@@ -192,6 +193,7 @@ if(OQT_BUILD_TESTS)
     add_executable(tst_market_volatility_indicators
         tests/tst_market_volatility_indicators.cpp
         src/application/MarketVolatilityIndicators.h
+        src/application/MarketVolumeIndicators.h
         src/application/MarketTechnicalIndicators.h
         src/application/TechnicalIndicatorRegistry.h
         src/application/TechnicalIndicatorContracts.h
@@ -201,6 +203,23 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_market_volatility_indicators PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_market_volatility_indicators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_market_volatility_indicators COMMAND tst_market_volatility_indicators)
+
+
+    add_executable(tst_market_volume_indicators
+        tests/tst_market_volume_indicators.cpp
+        src/application/MarketVolumeIndicators.h
+        src/application/MarketTechnicalIndicators.h
+        src/application/MarketVolatilityIndicators.h
+        src/application/MarketMomentumIndicators.h
+        src/application/MarketTrendIndicators.h
+        src/application/TechnicalIndicatorRegistry.h
+        src/application/TechnicalIndicatorContracts.h
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_market_volume_indicators PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_market_volume_indicators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_market_volume_indicators COMMAND tst_market_volume_indicators)
 
     add_executable(tst_technical_indicator_contracts
         tests/tst_technical_indicator_contracts.cpp
