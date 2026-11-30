@@ -52,6 +52,8 @@ public:
         update();
     }
 
+    [[nodiscard]] qsizetype overlayCount() const noexcept { return m_overlays.size(); }
+
     [[nodiscard]] bool hasData() const noexcept {
         if (m_mode == Mode::Market) return !m_bars.isEmpty();
         for (const auto& observation : m_observations) {
@@ -151,6 +153,7 @@ private:
         const QList<QColor> overlayColors = {QColor(245, 190, 55), QColor(80, 170, 235)};
         for (qsizetype overlayIndex = 0; overlayIndex < m_overlays.size(); ++overlayIndex) {
             const auto& overlay = m_overlays.at(overlayIndex);
+            painter.setPen(QPen(overlayColors.at(static_cast<int>(overlayIndex % overlayColors.size())), 2.0));
             QPolygonF line;
             for (qsizetype i = 0; i < overlay.points.size() && i < m_bars.size(); ++i) {
                 const auto& point = overlay.points.at(i);
@@ -162,7 +165,6 @@ private:
                 const qreal x = priceArea.left() + (i + 0.5) * step;
                 line << QPointF(x, y(*point.value));
             }
-            painter.setPen(QPen(overlayColors.at(static_cast<int>(overlayIndex % overlayColors.size())), 2.0));
             if (line.size() > 1) painter.drawPolyline(line);
             painter.drawText(QRectF(priceArea.left() + 8, priceArea.top() + 4 + overlayIndex * 17,
                                     100, 16), Qt::AlignLeft, overlay.name);
