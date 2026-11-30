@@ -82,6 +82,14 @@ public:
     }
 
     [[nodiscard]] qsizetype instanceCount() const noexcept { return m_instances.size(); }
+    [[nodiscard]] QVector<QString> orderedInstanceIds() const {
+        QVector<QString> ids;
+        for (const auto& instance : m_instances) ids.append(instance.config.instanceId);
+        return ids;
+    }
+    [[nodiscard]] bool paneVisible(const QString& instanceId) const {
+        return m_paneVisibility.value(instanceId, true);
+    }
 
 private:
     struct ParameterEditor {
@@ -210,16 +218,6 @@ private:
             notifyChanged();
             return;
         }
-    }
-
-    [[nodiscard]] QVector<QString> orderedInstanceIds() const {
-        QVector<QString> ids;
-        for (const auto& instance : m_instances) ids.append(instance.config.instanceId);
-        return ids;
-    }
-
-    [[nodiscard]] bool paneVisible(const QString& instanceId) const {
-        return m_paneVisibility.value(instanceId, true);
     }
 
     void addCurrentIndicator() {
