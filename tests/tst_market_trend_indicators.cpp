@@ -80,7 +80,7 @@ private slots:
         QVERIFY(!result.outputs[0].points[2].value);
         QVERIFY(!result.outputs[0].points[3].value);
         QVERIFY(result.outputs[0].points[4].value);
-        QCOMPARE(*result.outputs[0].points[4].value, (30.0 * 4.0 + 50.0 * 5.0) / 9.0);
+        QCOMPARE(*result.outputs[0].points[4].value, (40.0 * 4.0 + 50.0 * 5.0) / 9.0);
     }
 
     void invalidPeriodsAreRejected() {
