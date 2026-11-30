@@ -1202,6 +1202,8 @@ void MainWindow::loadMarketChart() {
             pane.title = definition->name;
             pane.kind = definition->defaultPane;
             pane.scale = definition->scale;
+            pane.visible = !m_technicalIndicatorPanel ||
+                m_technicalIndicatorPanel->paneVisible(indicatorResult.instanceId);
             pane.series = indicatorResult.outputs;
             indicatorPanes.append(pane);
             overlayNames.append(definition->name);

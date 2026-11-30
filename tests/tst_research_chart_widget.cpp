@@ -146,6 +146,55 @@ private slots:
         QCOMPARE(widget.indicatorPaneCount(), qsizetype(0));
     }
 
+    void paneVisibilityOrderingAndDuplicateIdentityAreValidated() {
+        oqt::app::ResearchChartWidget widget;
+        oqt::data::CanonicalMarketBar first;
+        first.timestamp = QDateTime::fromSecsSinceEpoch(100, QTimeZone::UTC);
+        first.open = 10.0; first.high = 12.0; first.low = 9.0; first.close = 11.0;
+        widget.setMarketBars({first});
+
+        oqt::application::ChartPane rsi;
+        rsi.id = QStringLiteral("rsi-instance");
+        rsi.title = QStringLiteral("RSI");
+        rsi.kind = oqt::application::IndicatorPaneKind::Oscillator;
+        rsi.visible = false;
+        oqt::application::IndicatorOutputSeries rsiSeries;
+        rsiSeries.outputId = QStringLiteral("rsi");
+        rsiSeries.points = {{first.timestamp, 50.0}};
+        rsi.series.append(rsiSeries);
+
+        auto macd = rsi;
+        macd.id = QStringLiteral("macd-instance");
+        macd.title = QStringLiteral("MACD");
+        macd.visible = true;
+        macd.series[0].outputId = QStringLiteral("macd");
+        macd.series[0].points[0].value = 1.5;
+
+        QVERIFY(widget.setIndicatorPanes({rsi, macd}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+        QCOMPARE(widget.visibleIndicatorPaneIds(), QVector<QString>({QStringLiteral("macd-instance")}));
+
+        rsi.visible = true;
+        QVERIFY(widget.setIndicatorPanes({rsi, macd}));
+        QCOMPARE(widget.visibleIndicatorPaneIds(),
+                 QVector<QString>({QStringLiteral("rsi-instance"), QStringLiteral("macd-instance")}));
+        QVERIFY(widget.setIndicatorPanes({macd, rsi}));
+        QCOMPARE(widget.visibleIndicatorPaneIds(),
+                 QVector<QString>({QStringLiteral("macd-instance"), QStringLiteral("rsi-instance")}));
+
+        auto duplicate = macd;
+        duplicate.id = macd.id;
+        QVERIFY(!widget.setIndicatorPanes({macd, duplicate}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
+        QCOMPARE(widget.visibleIndicatorPaneIds(),
+                 QVector<QString>({QStringLiteral("macd-instance"), QStringLiteral("rsi-instance")}));
+
+        auto blank = rsi;
+        blank.id = QStringLiteral("  ");
+        QVERIFY(!widget.setIndicatorPanes({blank}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
+    }
+
     void switchingChartModesReplacesPreviousData() {
         oqt::app::ResearchChartWidget widget;
         oqt::data::CanonicalMarketBar bar;
