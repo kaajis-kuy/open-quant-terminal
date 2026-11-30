@@ -12,6 +12,9 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
+#include <QMap>
+#include <QStringList>
+#include <QVariant>
 #include <QWidget>
 #include <QUuid>
 
@@ -112,7 +115,8 @@ private:
             QWidget* editor = nullptr;
             if (parameter.type == oqt::application::IndicatorParameterType::Integer) {
                 auto* spin = new QSpinBox(m_parameterGroup);
-                spin->setRange(parameter.minimum.value_or(0.0), parameter.maximum.value_or(100000.0));
+                spin->setRange(static_cast<int>(parameter.minimum.value_or(0.0)),
+                               static_cast<int>(parameter.maximum.value_or(100000.0)));
                 spin->setValue(parameter.defaultValue.toInt());
                 spin->setObjectName(QStringLiteral("indicatorParameter_%1").arg(parameter.id));
                 editor = spin;
