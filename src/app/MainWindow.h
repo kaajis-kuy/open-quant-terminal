@@ -26,7 +26,7 @@ class QProgressBar;
 class QDateEdit;
 class QCheckBox;
 class QSpinBox;
-namespace oqt::app { class ExplorerFilterPanel; class ResearchChartWidget; }
+namespace oqt::app { class ExplorerFilterPanel; class ResearchChartWidget; class TechnicalIndicatorPanel; }
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -129,6 +129,7 @@ private:
     QPushButton* m_marketChartApply = nullptr;
     QLabel* m_marketChartStatus = nullptr;
     oqt::app::ResearchChartWidget* m_marketChart = nullptr;
+    oqt::app::TechnicalIndicatorPanel* m_technicalIndicatorPanel = nullptr;
     oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_marketActiveSpecification;
     QString m_marketActiveProvider;
