@@ -22,10 +22,14 @@ add_executable(open-quant-terminal
     src/main.cpp
     src/app/AppCompositionRoot.cpp
     src/app/AppCompositionRoot.h
+    src/app/WatchlistPanel.cpp
+    src/app/WatchlistPanel.h
     src/application/DataExplorerQueries.h
     src/application/MacroCalendarQuery.h
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
+    src/application/WatchlistWorkspace.cpp
+    src/application/WatchlistWorkspace.h
     src/application/InstrumentRepository.h
     src/application/ProviderCatalog.h
     src/application/MarketDataProviderPort.h
@@ -283,6 +287,27 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_sqlite_watchlist_store PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
     target_include_directories(tst_sqlite_watchlist_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_sqlite_watchlist_store COMMAND tst_sqlite_watchlist_store)
+
+    add_executable(tst_watchlist_workspace
+        tests/tst_watchlist_workspace.cpp
+        src/application/WatchlistWorkspace.cpp
+        src/application/WatchlistWorkspace.h
+        src/core/storage/SqliteWatchlistStore.cpp
+        src/core/storage/SqliteWatchlistStore.h
+        src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/SqliteMarketDataStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/data/WatchlistData.cpp
+        src/core/data/WatchlistData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_watchlist_workspace PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_watchlist_workspace PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_watchlist_workspace COMMAND tst_watchlist_workspace)
 
     add_executable(tst_market_data_ingestion_service
         tests/tst_market_data_ingestion_service.cpp
