@@ -15,6 +15,7 @@ The maintainer approved the audit recommendation on 2026-11-30. This document re
 - Chart results are explicitly sorted ascending by timestamp or period; table pagination and table sorting no longer determine chart contents.
 - Chart status displays Empty, Partial, Truncated, OK, or Unavailable, together with returned coverage, retrieval time, and source attribution when available.
 - Chart queries remain behind existing application query interfaces. UI does not access SQLite stores or providers.
+- Static review correction: a failed table-page query no longer clears the independently loaded chart; chart state is now changed only by the chart query/range workflow.
 - No schema migration, new dependency, provider, network polling, streaming, FX, trading, or wallet mutation was added.
 
 ## Query semantics
