@@ -48,6 +48,84 @@ private slots:
         QCOMPARE(notifications, 3);
     }
 
+    void editingAnActiveInstancePreservesIdentityAndIsolation() {
+        oqt::app::TechnicalIndicatorPanel panel;
+        auto* selector = panel.findChild<QComboBox*>(QStringLiteral("technicalIndicatorSelector"));
+        auto* add = panel.findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
+        QVERIFY(selector && add);
+        selector->setCurrentIndex(selector->findData(QStringLiteral("rsi")));
+        auto* period = panel.findChild<QSpinBox*>(QStringLiteral("indicatorParameter_period"));
+        QVERIFY(period);
+        period->setValue(14);
+        add->click();
+        period->setValue(9);
+        add->click();
+        QCOMPARE(panel.instanceCount(), qsizetype(2));
+        const auto before = panel.configurations();
+        const QString firstId = before.at(0).instanceId;
+        const QString secondId = before.at(1).instanceId;
+
+        auto* edit = panel.findChild<QPushButton*>(QStringLiteral("editIndicator_%1").arg(firstId));
+        QVERIFY(edit);
+        edit->click();
+        period = panel.findChild<QSpinBox*>(QStringLiteral("indicatorParameter_period"));
+        QVERIFY(period);
+        QCOMPARE(period->value(), 14);
+        period->setValue(21);
+        add->click();
+
+        const auto after = panel.configurations();
+        QCOMPARE(after.size(), 2);
+        QCOMPARE(after.at(0).instanceId, firstId);
+        QCOMPARE(after.at(0).parameters.value(QStringLiteral("period")).toInt(), 21);
+        QCOMPARE(after.at(1).instanceId, secondId);
+        QCOMPARE(after.at(1).parameters.value(QStringLiteral("period")).toInt(), 9);
+    }
+
+    void cancelEditDoesNotChangeConfiguration() {
+        oqt::app::TechnicalIndicatorPanel panel;
+        auto* add = panel.findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
+        QVERIFY(add);
+        add->click();
+        const auto before = panel.configurations();
+        auto* edit = panel.findChild<QPushButton*>(
+            QStringLiteral("editIndicator_%1").arg(before.first().instanceId));
+        QVERIFY(edit);
+        edit->click();
+        auto* period = panel.findChild<QSpinBox*>(QStringLiteral("indicatorParameter_period"));
+        QVERIFY(period);
+        period->setValue(33);
+        auto* cancel = panel.findChild<QPushButton*>(QStringLiteral("cancelIndicatorEditButton"));
+        QVERIFY(cancel && !cancel->isHidden());
+        cancel->click();
+        QCOMPARE(panel.configurations().first().parameters.value(QStringLiteral("period")).toInt(), 20);
+    }
+
+    void paneVisibilityAndOrderFollowStableInstanceIds() {
+        oqt::app::TechnicalIndicatorPanel panel;
+        auto* selector = panel.findChild<QComboBox*>(QStringLiteral("technicalIndicatorSelector"));
+        auto* add = panel.findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
+        QVERIFY(selector && add);
+        selector->setCurrentIndex(selector->findData(QStringLiteral("rsi")));
+        add->click();
+        add->click();
+        const auto configs = panel.configurations();
+        const QString firstId = configs.at(0).instanceId;
+        const QString secondId = configs.at(1).instanceId;
+        QCOMPARE(panel.orderedInstanceIds(), QVector<QString>({firstId, secondId}));
+        auto* visible = panel.findChild<QCheckBox*>(
+            QStringLiteral("indicatorPaneVisible_%1").arg(firstId));
+        QVERIFY(visible);
+        visible->setChecked(false);
+        QVERIFY(!panel.paneVisible(firstId));
+        QVERIFY(panel.paneVisible(secondId));
+        auto* moveDown = panel.findChild<QPushButton*>(
+            QStringLiteral("moveIndicatorDown_%1").arg(firstId));
+        QVERIFY(moveDown);
+        moveDown->click();
+        QCOMPARE(panel.orderedInstanceIds(), QVector<QString>({secondId, firstId}));
+    }
+
     void removeDeletesOnlySelectedInstance() {
         oqt::app::TechnicalIndicatorPanel panel;
         auto* add = panel.findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
