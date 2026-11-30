@@ -117,7 +117,7 @@ WatchlistPanel::WatchlistPanel(oqt::application::WatchlistWorkspace* workspace, 
                           createRule, toggleRule, deleteRule, evaluate}) {
         control->setEnabled(available);
     }
-    QObject::connect(m_watchlists, &QComboBox::currentIndexChanged, this,
+    QObject::connect(m_watchlists, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                      [this](int) { reloadMembers(); });
     QObject::connect(create, &QPushButton::clicked, this, [this] {
         if (!m_workspace) return;
