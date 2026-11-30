@@ -156,6 +156,7 @@ if(OQT_BUILD_TESTS)
     add_executable(tst_research_chart_widget
         tests/tst_research_chart_widget.cpp
         src/app/ResearchChartWidget.h
+        src/application/TechnicalIndicatorContracts.h
     )
 
     target_link_libraries(tst_research_chart_widget
