@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMap>
 #include <QPushButton>
 #include <QSettings>
 #include <QTableWidget>
@@ -252,7 +253,12 @@ void DashboardPanel::applyTileVisibility() {
                     QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
     const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
                                QStringLiteral("watchlists"), QStringLiteral("alerts")};
-    const QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
+    const QStringList savedOrder = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
+    QStringList order;
+    for (const auto& id : savedOrder)
+        if (defaults.contains(id) && !order.contains(id)) order.append(id);
+    for (const auto& id : defaults)
+        if (!order.contains(id)) order.append(id);
     const QMap<QString, QFrame*> tiles{
         {QStringLiteral("market"), m_marketTile},
         {QStringLiteral("chart"), m_chartTile},
