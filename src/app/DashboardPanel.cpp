@@ -268,6 +268,7 @@ void DashboardPanel::buildUi() {
         m_docks.insert(id, dock);
         m_workspace->addDockWidget(Qt::LeftDockWidgetArea, dock);
         connect(dock, &QDockWidget::visibilityChanged, this, [this, id](bool visible) {
+            if (m_applyingLayout) return;
             QSettings settings;
             QStringList ids = settings.value(QStringLiteral("dashboard/visibleTiles"),
                 QStringList{QStringLiteral("market"), QStringLiteral("chart"),
@@ -319,6 +320,7 @@ void DashboardPanel::moveTile(const QString& id, int direction) {
 }
 
 void DashboardPanel::applyTileVisibility() {
+    m_applyingLayout = true;
     const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
                                QStringLiteral("watchlists"), QStringLiteral("alerts")};
     const QStringList savedOrder = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
@@ -348,6 +350,7 @@ void DashboardPanel::applyTileVisibility() {
         m_workspace->splitDockWidget(m_docks.value(QStringLiteral("chart")),
                                      m_docks.value(QStringLiteral("alerts")), Qt::Vertical);
 
+    m_applyingLayout = false;
     const QStringList visible = QSettings().value(QStringLiteral("dashboard/visibleTiles"), defaults).toStringList();
     for (const auto& id : defaults) {
         if (auto* dock = m_docks.value(id, nullptr))
