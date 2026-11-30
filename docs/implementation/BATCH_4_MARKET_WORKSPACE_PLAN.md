@@ -218,4 +218,7 @@ The original next action after Batch 4B was to audit and implement Batch 4C. Tha
 - Settings: legacy four-panel visibility/order settings migrate to layout version 2 and include the new dock without discarding existing preferences.
 - Tests added: `tst_market_overview_query` and expanded `tst_dashboard_panel`.
 - Exclusions retained: FX, provider changes, live quotes, polling/streaming, schema migration, trading/wallet operations, third-party dependencies.
-- Code HEAD `13c31038e53ae3b53bf1e6f98825e03f5f8dd690`; documentation sync CI will be checked at its exact new HEAD. At this point implementation Push/PR CI is still pending/in progress; do not claim tests passed until verified.
+- Initial code HEAD `13c31038e53ae3b53bf1e6f98825e03f5f8dd690`; compile namespace correction HEAD `fafb7d1ed009dee347031c18bd0e172ba92395d3`; test isolation fix and verified code HEAD `5fc10e4095dd4822aea8d10aeade27bfa18a4122`.
+- CI verification on exact code HEAD: Push run [#46377047119](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377047119) SUCCESS and PR run [#46377054078](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377054078) SUCCESS; Linux / Qt 6.8.3 Configure + Build succeeded; CTest 39/39 passed, 0 failed in both.
+- Test correction: `hiddenTilesAreRestoredFromSettings()` now clears QSettings before configuring its legacy visibility scenario, isolating it from settings written by earlier test cases.
+- Status: implementation verification passed; final documentation synchronization and exact documentation-HEAD CI remain required before requesting maintainer acceptance. PR #33 remains Draft/Open/Unmerged.
