@@ -14,7 +14,10 @@ private slots:
         auto* selector = panel.findChild<QComboBox*>(QStringLiteral("technicalIndicatorSelector"));
         auto* add = panel.findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
         QVERIFY(selector && add);
-        QCOMPARE(selector->count(), 11);
+        QCOMPARE(selector->count(), 14);
+        QVERIFY(selector->findData(QStringLiteral("obv")) >= 0);
+        QVERIFY(selector->findData(QStringLiteral("volume_sma")) >= 0);
+        QVERIFY(selector->findData(QStringLiteral("mfi")) >= 0);
         for (const auto& id : {QStringLiteral("true_range"), QStringLiteral("atr"),
                                QStringLiteral("stddev"), QStringLiteral("bollinger_bands")})
             QVERIFY(selector->findData(id) >= 0);

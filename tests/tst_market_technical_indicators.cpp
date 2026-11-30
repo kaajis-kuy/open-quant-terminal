@@ -43,6 +43,27 @@ private slots:
         QCOMPARE(results.at(2).outputs.size(), 3);
     }
 
+
+    void dispatchesVolumeIndicators() {
+        const auto input = bars();
+        QVector<oqt::application::IndicatorInstanceConfig> configs;
+        for (const QString& id : {QStringLiteral("obv"), QStringLiteral("volume_sma"), QStringLiteral("mfi")}) {
+            oqt::application::IndicatorInstanceConfig config;
+            config.instanceId = id + QStringLiteral("-instance");
+            config.indicatorId = id;
+            if (id != QStringLiteral("obv"))
+                config.parameters.insert(QStringLiteral("period"), 5);
+            configs.append(config);
+        }
+        const auto results = oqt::application::MarketTechnicalIndicators::calculateMany(input, configs);
+        QCOMPARE(results.size(), 3);
+        for (const auto& result : results) {
+            QCOMPARE(result.status, oqt::application::IndicatorResultStatus::Ready);
+            QCOMPARE(result.outputs.size(), 1);
+            QCOMPARE(result.outputs.first().points.size(), input.size());
+        }
+    }
+
     void disabledInstancesAreNotCalculated() {
         auto config = oqt::application::IndicatorInstanceConfig{
             QStringLiteral("disabled"), QStringLiteral("rsi"), false, {}};

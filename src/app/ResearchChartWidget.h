@@ -33,6 +33,7 @@ public:
         m_observations.clear();
         m_overlays.clear();
         m_indicatorPanes.clear();
+        m_volumeSeries.clear();
         update();
     }
 
@@ -66,6 +67,19 @@ public:
         return true;
     }
 
+    [[nodiscard]] bool setVolumePaneSeries(
+        const QVector<oqt::application::IndicatorOutputSeries>& series) {
+        QVector<QDateTime> timeAxis;
+        timeAxis.reserve(m_bars.size());
+        for (const auto& bar : m_bars) timeAxis.append(bar.timestamp);
+        for (const auto& output : series) {
+            if (!oqt::application::TechnicalIndicatorContracts::validateOutputSeries(output, timeAxis).isEmpty())
+                return false;
+        }
+        m_volumeSeries = series;
+        update();
+        return true;
+    }
     [[nodiscard]] bool setIndicatorPanes(
         const QVector<oqt::application::ChartPane>& panes) {
         QVector<QDateTime> timeAxis;
@@ -108,6 +122,7 @@ public:
         m_bars.clear();
         m_overlays.clear();
         m_indicatorPanes.clear();
+        m_volumeSeries.clear();
         update();
     }
 
@@ -116,6 +131,7 @@ public:
         m_observations.clear();
         m_overlays.clear();
         m_indicatorPanes.clear();
+        m_volumeSeries.clear();
         update();
     }
 
@@ -161,6 +177,7 @@ private:
     QVector<oqt::data::CanonicalObservation> m_observations;
     QVector<oqt::application::IndicatorOutputSeries> m_overlays;
     QVector<oqt::application::ChartPane> m_indicatorPanes;
+    QVector<oqt::application::IndicatorOutputSeries> m_volumeSeries;
 
     void drawGrid(QPainter& painter, const QRectF& area) const {
         painter.setPen(QPen(palette().mid().color(), 1, Qt::DotLine));
@@ -339,6 +356,42 @@ private:
                 const QColor candle = bar.close >= bar.open ? QColor(30, 160, 105) : QColor(210, 75, 75);
                 painter.fillRect(QRectF(x - candleWidth / 2, area.bottom() - h,
                                          candleWidth, h), candle);
+            }
+        }
+        double seriesMin = std::numeric_limits<double>::max();
+        double seriesMax = std::numeric_limits<double>::lowest();
+        for (const auto& series : m_volumeSeries)
+            for (const auto& point : series.points)
+                if (point.value && std::isfinite(*point.value)) {
+                    seriesMin = qMin(seriesMin, *point.value);
+                    seriesMax = qMax(seriesMax, *point.value);
+                }
+        if (seriesMin != std::numeric_limits<double>::max() && seriesMax != std::numeric_limits<double>::lowest()) {
+            if (qFuzzyCompare(seriesMin, seriesMax)) { seriesMin -= 1.0; seriesMax += 1.0; }
+            const auto volumeY = [&](double value) {
+                return area.bottom() - (value - seriesMin) / (seriesMax - seriesMin) * qMax<qreal>(1.0, volumeHeight - 16.0) - 2.0;
+            };
+            for (qsizetype seriesIndex = 0; seriesIndex < m_volumeSeries.size(); ++seriesIndex) {
+                const auto& series = m_volumeSeries.at(seriesIndex);
+                const QColor color = overlayColors.at(static_cast<int>(seriesIndex % overlayColors.size()));
+                painter.setPen(QPen(color, 1.7));
+                QPolygonF line;
+                for (qsizetype i = 0; i < series.points.size() && i < m_bars.size(); ++i) {
+                    const auto& point = series.points.at(i);
+                    if (!point.value || !std::isfinite(*point.value)) {
+                        if (line.size() > 1) painter.drawPolyline(line);
+                        line.clear();
+                        continue;
+                    }
+                    const qreal x = area.left() + (i + 0.5) * step;
+                    if (series.style == oqt::application::IndicatorSeriesStyle::Histogram) {
+                        const qreal y = volumeY(*point.value);
+                        painter.fillRect(QRectF(x - candleWidth / 2, qMin(y, area.bottom() - 2.0), candleWidth, qMax<qreal>(1.0, qAbs(area.bottom() - 2.0 - y))), color);
+                    } else {
+                        line << QPointF(x, volumeY(*point.value));
+                    }
+                }
+                if (line.size() > 1) painter.drawPolyline(line);
             }
         }
     }

@@ -22,7 +22,10 @@ public:
             volatilityDefinition(QStringLiteral("true_range"), QStringLiteral("True Range"), 1, 1, IndicatorPaneKind::Volatility),
             volatilityDefinition(QStringLiteral("atr"), QStringLiteral("Average True Range"), 14, 1, IndicatorPaneKind::Volatility),
             volatilityDefinition(QStringLiteral("stddev"), QStringLiteral("Rolling Standard Deviation"), 20, 1, IndicatorPaneKind::Volatility),
-            bollingerDefinition()
+            bollingerDefinition(),
+            obvDefinition(),
+            volumeSmaDefinition(),
+            mfiDefinition()
         };
     }
 
@@ -122,6 +125,50 @@ private:
             {QStringLiteral("middle"), QStringLiteral("Middle Band"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
             {QStringLiteral("lower"), QStringLiteral("Lower Band"), QStringLiteral("price"), IndicatorSeriesStyle::Line}
         };
+        return definition;
+    }
+
+
+    [[nodiscard]] static IndicatorDefinition obvDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("obv");
+        definition.name = QStringLiteral("On-Balance Volume");
+        definition.category = IndicatorCategory::Volume;
+        definition.defaultPane = IndicatorPaneKind::Volume;
+        definition.scale = IndicatorScaleKind::Volume;
+        definition.formulaVersion = QStringLiteral("close-direction-cumulative-volume-1");
+        definition.outputs.append({QStringLiteral("obv"), QStringLiteral("OBV"),
+            QStringLiteral("volume"), IndicatorSeriesStyle::Line});
+        return definition;
+    }
+
+    [[nodiscard]] static IndicatorDefinition volumeSmaDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("volume_sma");
+        definition.name = QStringLiteral("Volume Simple Moving Average");
+        definition.category = IndicatorCategory::Volume;
+        definition.defaultPane = IndicatorPaneKind::Volume;
+        definition.scale = IndicatorScaleKind::Volume;
+        definition.formulaVersion = QStringLiteral("rolling-volume-mean-1");
+        definition.parameters.append({QStringLiteral("period"), QStringLiteral("Period"),
+            IndicatorParameterType::Integer, 20, 1.0, 5000.0, {}});
+        definition.outputs.append({QStringLiteral("value"), QStringLiteral("Volume SMA"),
+            QStringLiteral("volume"), IndicatorSeriesStyle::Line});
+        return definition;
+    }
+
+    [[nodiscard]] static IndicatorDefinition mfiDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("mfi");
+        definition.name = QStringLiteral("Money Flow Index");
+        definition.category = IndicatorCategory::Volume;
+        definition.defaultPane = IndicatorPaneKind::Oscillator;
+        definition.scale = IndicatorScaleKind::FixedRange;
+        definition.formulaVersion = QStringLiteral("typical-price-rolling-flow-ratio-1");
+        definition.parameters.append({QStringLiteral("period"), QStringLiteral("Period"),
+            IndicatorParameterType::Integer, 14, 1.0, 5000.0, {}});
+        definition.outputs.append({QStringLiteral("mfi"), QStringLiteral("MFI"),
+            QStringLiteral("0-100"), IndicatorSeriesStyle::Line});
         return definition;
     }
 
