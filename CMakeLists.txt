@@ -32,6 +32,7 @@ add_executable(open-quant-terminal
     src/application/CatalogQueries.h
     src/application/MarketOverviewQuery.h
     src/application/MarketMovingAverages.h
+    src/application/TechnicalIndicatorContracts.h
     src/application/WatchlistWorkspace.cpp
     src/application/WatchlistWorkspace.h
     src/application/InstrumentRepository.h
@@ -180,6 +181,17 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_market_overview_query PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_market_overview_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_market_overview_query COMMAND tst_market_overview_query)
+
+    add_executable(tst_technical_indicator_contracts
+        tests/tst_technical_indicator_contracts.cpp
+        src/application/TechnicalIndicatorContracts.h
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_technical_indicator_contracts PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_technical_indicator_contracts PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_technical_indicator_contracts COMMAND tst_technical_indicator_contracts)
+
 
     add_executable(tst_dashboard_panel
         tests/tst_dashboard_panel.cpp
