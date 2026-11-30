@@ -1086,8 +1086,14 @@ void MainWindow::loadMarketChart() {
         {oqt::application::ExplorerField::Timestamp,
          oqt::application::SortDirection::Ascending}
     };
+    const QDate endExclusiveDate = toDate.addDays(1);
+    if (!endExclusiveDate.isValid()) {
+        m_marketChart->clearData();
+        m_marketChartStatus->setText(QStringLiteral("Invalid chart range: end date is outside the supported calendar range."));
+        return;
+    }
     const QDateTime startUtc(fromDate, QTime(0, 0), Qt::UTC);
-    const QDateTime endExclusiveUtc(toDate.addDays(1), QTime(0, 0), Qt::UTC);
+    const QDateTime endExclusiveUtc(endExclusiveDate, QTime(0, 0), Qt::UTC);
     specification.filters.append({
         oqt::application::ExplorerField::Timestamp,
         oqt::application::FilterOperator::GreaterOrEqual,
