@@ -25,7 +25,8 @@ private:
         oqt::application::IndicatorInstanceConfig config;
         config.instanceId = id + QStringLiteral("-instance");
         config.indicatorId = id;
-        config.parameters.insert(QStringLiteral("period"), period);
+        if (id != QStringLiteral("obv"))
+            config.parameters.insert(QStringLiteral("period"), period);
         return oqt::application::MarketVolumeIndicators::calculate(bars, config);
     }
 private slots:
