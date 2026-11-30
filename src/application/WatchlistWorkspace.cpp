@@ -133,6 +133,7 @@ bool WatchlistWorkspace::evaluateSavedData(qsizetype* matchedEvents, QString* er
             for (const auto& bar : page->series.bars) window.append(bar);
             const auto events = oqt::data::evaluateLocalAlert(rule, window, evaluatedAt);
             if (!m_watchlists.insertAlertEvents(events, error)) return false;
+            if (matchedEvents) *matchedEvents += events.size();
 
             if (!page->series.bars.isEmpty())
                 previous = page->series.bars.last();
