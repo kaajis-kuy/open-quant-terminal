@@ -1068,7 +1068,13 @@ private slots:
                  oqt::application::ExplorerField::Timestamp);
         QCOMPARE(marketSpecifications.at(1).sorting.first().direction,
                  oqt::application::SortDirection::Ascending);
-        QVERIFY(marketSpecifications.at(1).filters.size() >= 2);
+        QCOMPARE(marketSpecifications.at(1).filters.size(), 2);
+        QCOMPARE(marketSpecifications.at(1).filters.at(0).field,
+                 oqt::application::ExplorerField::Timestamp);
+        QCOMPARE(marketSpecifications.at(1).filters.at(0).operation,
+                 oqt::application::FilterOperator::GreaterOrEqual);
+        QCOMPARE(marketSpecifications.at(1).filters.at(1).operation,
+                 oqt::application::FilterOperator::LessThan);
 
         window.findChild<QPushButton*>(QStringLiteral("marketTableNextButton"))->click();
         QCOMPARE(marketSpecifications.size(), 3);
@@ -1087,7 +1093,13 @@ private slots:
                  oqt::application::ExplorerField::Period);
         QCOMPARE(economicSpecifications.at(1).sorting.first().direction,
                  oqt::application::SortDirection::Ascending);
-        QVERIFY(economicSpecifications.at(1).filters.size() >= 2);
+        QCOMPARE(economicSpecifications.at(1).filters.size(), 2);
+        QCOMPARE(economicSpecifications.at(1).filters.at(0).field,
+                 oqt::application::ExplorerField::Period);
+        QCOMPARE(economicSpecifications.at(1).filters.at(0).operation,
+                 oqt::application::FilterOperator::GreaterOrEqual);
+        QCOMPARE(economicSpecifications.at(1).filters.at(1).operation,
+                 oqt::application::FilterOperator::LessOrEqual);
 
         window.findChild<QPushButton*>(QStringLiteral("economicTableNextButton"))->click();
         QCOMPARE(economicSpecifications.size(), 3);
