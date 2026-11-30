@@ -3,7 +3,7 @@
 - Audit date: 2026-11-30
 - Source baseline: accepted Batch 4B documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62bcbfca8cb79990`.
 - Implementation branch: `feature/batch-4c-watchlists-alerts`.
-- Status: initial source audit and proposed boundary; implementation not started.
+- Status: initial source audit approved by maintainer on 2026-11-30; implementation in progress.
 - Depends on: Batch 4A and Batch 4B accepted. Batch 4B PR #27 remains Draft/Open/Unmerged; no merge performed.
 
 ## 1. Objective
