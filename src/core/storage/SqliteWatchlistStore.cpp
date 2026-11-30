@@ -64,8 +64,14 @@ bool SqliteWatchlistStore::open(QString* errorMessage) {
         QSqlDatabase::removeDatabase(m_connectionName);
         return false;
     }
+    QSqlQuery busyTimeout(m_database);
+    if (!busyTimeout.exec(QStringLiteral("PRAGMA busy_timeout = 5000"))) {
+        setError(errorMessage, queryError(busyTimeout));
+        return false;
+    }
+    busyTimeout.finish();
     QSqlQuery foreignKeys(m_database);
-    if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON"))) {
+    if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON")))
         setError(errorMessage, queryError(foreignKeys));
         return false;
     }
