@@ -130,12 +130,12 @@ private:
         drawGrid(painter, priceArea);
         const qreal step = priceArea.width() / qMax<qsizetype>(1, m_bars.size());
         const qreal candleWidth = qMax<qreal>(1.0, qMin<qreal>(12.0, step * 0.65));
+        const auto y = [&](double value) {
+            return priceArea.bottom() - (value - minPrice) / (maxPrice - minPrice) * priceArea.height();
+        };
         for (qsizetype i = 0; i < m_bars.size(); ++i) {
             const auto& bar = m_bars.at(i);
             const qreal x = priceArea.left() + (i + 0.5) * step;
-            const auto y = [&](double value) {
-                return priceArea.bottom() - (value - minPrice) / (maxPrice - minPrice) * priceArea.height();
-            };
             const QColor candle = bar.close >= bar.open ? QColor(30, 160, 105) : QColor(210, 75, 75);
             painter.setPen(QPen(candle, 1.2));
             painter.drawLine(QPointF(x, y(bar.high)), QPointF(x, y(bar.low)));
