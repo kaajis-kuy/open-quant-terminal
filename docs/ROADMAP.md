@@ -256,3 +256,16 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Static documentation: `docs/implementation/BATCH_4H_2_GENERIC_INDICATOR_CONTRACTS.md`.
 - Workflow #881 was automatically triggered by a prior push and completed Configure, Build and CTest successfully on documentation-only commit `1433f9b`; it does not verify the later 4H-2 implementation commits. Full verification remains deferred until after Batch 6.
 - Next: Batch 4H-3 indicator registry and WMA/HMA/VWMA formulas, then multi-output momentum indicators and independent panes. The 50-definition target remains a target, not implemented parity.
+
+## Fincept master parity inventory — 2026-11-30
+
+- Added `docs/implementation/FINCEPT_OPEN_SOURCE_FEATURE_PARITY_MATRIX.md` as the master inventory across markets, technical analysis, watchlists, equity research, screeners, portfolio/risk, news, economics, data connectors, derivatives, fixed income, crypto, trading, backtesting, quant research, automation, AI, geopolitics, maritime, API and workspace capabilities.
+- Target is parity with publicly inspectable Fincept features. Publicly documented Enterprise/private-only internals and proprietary datasets are explicitly separated; no claim of access or exact replication is made.
+- Conflicting public marketing/FAQ/repository edition descriptions are marked for source audit; repository implementation is the deciding reference for open-build parity.
+
+## Batch 4H-3 initial trend indicator slice — 2026-11-30
+
+- Added registry definitions for SMA, EMA, WMA, HMA and VWMA with parameter schemas, defaults and bounds.
+- Added pure generic-result calculations for WMA/HMA/VWMA; SMA/EMA are adapted from the existing calculation module. VWMA resets on missing/invalid/negative volume; all outputs remain timestamp-aligned and preserve unavailable warm-up values.
+- Added deterministic test source and CMake target for registry membership, known answers, warm-up, missing-volume reset, invalid parameters and timestamp alignment. Tests are authored but not intentionally executed.
+- Details: `docs/implementation/BATCH_4H_3_TREND_INDICATORS.md`. Five of the target 50 named indicators are now represented in the registry/calculation layer; catalog UI and chart integration for WMA/HMA/VWMA remain outstanding.
