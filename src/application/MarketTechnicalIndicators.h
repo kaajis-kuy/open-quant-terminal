@@ -1,6 +1,7 @@
 #pragma once
 
 #include "application/MarketMomentumIndicators.h"
+#include "application/MarketPriceChannelIndicators.h"
 #include "application/MarketTrendIndicators.h"
 #include "application/MarketVolatilityIndicators.h"
 #include "application/MarketVolumeIndicators.h"
@@ -30,6 +31,8 @@ public:
             return MarketVolatilityIndicators::calculate(bars, config);
         case IndicatorCategory::Volume:
             return MarketVolumeIndicators::calculate(bars, config);
+        case IndicatorCategory::PriceChannel:
+            return MarketPriceChannelIndicators::calculate(bars, config);
         default: {
             IndicatorResult result;
             result.instanceId = config.instanceId;

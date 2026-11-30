@@ -25,7 +25,9 @@ public:
             bollingerDefinition(),
             obvDefinition(),
             volumeSmaDefinition(),
-            mfiDefinition()
+            mfiDefinition(),
+            donchianDefinition(),
+            keltnerDefinition()
         };
     }
 
@@ -169,6 +171,46 @@ private:
             IndicatorParameterType::Integer, 14, 1.0, 5000.0, {}});
         definition.outputs.append({QStringLiteral("mfi"), QStringLiteral("MFI"),
             QStringLiteral("0-100"), IndicatorSeriesStyle::Line});
+        return definition;
+    }
+
+    [[nodiscard]] static IndicatorDefinition donchianDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("donchian_channel");
+        definition.name = QStringLiteral("Donchian Channels");
+        definition.category = IndicatorCategory::PriceChannel;
+        definition.defaultPane = IndicatorPaneKind::Price;
+        definition.scale = IndicatorScaleKind::Price;
+        definition.formulaVersion = QStringLiteral("rolling-high-low-midpoint-1");
+        definition.parameters.append({QStringLiteral("period"), QStringLiteral("Period"),
+            IndicatorParameterType::Integer, 20, 2.0, 5000.0, {}});
+        definition.outputs = {
+            {QStringLiteral("upper"), QStringLiteral("Donchian Upper"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("middle"), QStringLiteral("Donchian Middle"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("lower"), QStringLiteral("Donchian Lower"), QStringLiteral("price"), IndicatorSeriesStyle::Line}
+        };
+        return definition;
+    }
+
+    [[nodiscard]] static IndicatorDefinition keltnerDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("keltner_channel");
+        definition.name = QStringLiteral("Keltner Channels");
+        definition.category = IndicatorCategory::PriceChannel;
+        definition.defaultPane = IndicatorPaneKind::Price;
+        definition.scale = IndicatorScaleKind::Price;
+        definition.formulaVersion = QStringLiteral("ema-sma-seed-wilder-atr-1");
+        definition.parameters = {
+            {QStringLiteral("period"), QStringLiteral("Period"),
+             IndicatorParameterType::Integer, 20, 2.0, 5000.0, {}},
+            {QStringLiteral("multiplier"), QStringLiteral("ATR multiplier"),
+             IndicatorParameterType::Number, 2.0, 0.1, 10.0, {}}
+        };
+        definition.outputs = {
+            {QStringLiteral("upper"), QStringLiteral("Keltner Upper"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("middle"), QStringLiteral("Keltner Middle"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("lower"), QStringLiteral("Keltner Lower"), QStringLiteral("price"), IndicatorSeriesStyle::Line}
+        };
         return definition;
     }
 
