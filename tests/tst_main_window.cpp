@@ -1223,11 +1223,12 @@ private slots:
                         dataset, false, specification.offset, specification.pageSize});
             });
         MainWindow window(&marketQuery, &economicQuery);
-        auto* panel = window.findChild<oqt::app::TechnicalIndicatorPanel*>(
+        auto* panelWidget = window.findChild<QWidget*>(
             QStringLiteral("technicalIndicatorPanel"));
-        auto* chart = window.findChild<oqt::app::ResearchChartWidget*>(
-            QStringLiteral("marketChart"));
-        QVERIFY(panel && chart);
+        auto* chartWidget = window.findChild<QWidget*>(QStringLiteral("marketChart"));
+        QVERIFY(panelWidget && chartWidget);
+        auto* panel = static_cast<oqt::app::TechnicalIndicatorPanel*>(panelWidget);
+        auto* chart = static_cast<oqt::app::ResearchChartWidget*>(chartWidget);
         window.findChild<QPushButton*>(QStringLiteral("loadMarketSeriesButton"))->click();
 
         auto* selector = panel->findChild<QComboBox*>(QStringLiteral("technicalIndicatorSelector"));
