@@ -2,6 +2,7 @@
 
 #include "application/MarketMomentumIndicators.h"
 #include "application/MarketTrendIndicators.h"
+#include "application/MarketVolatilityIndicators.h"
 
 namespace oqt::application {
 
@@ -24,6 +25,8 @@ public:
             return MarketTrendIndicators::calculate(bars, config);
         case IndicatorCategory::Momentum:
             return MarketMomentumIndicators::calculate(bars, config);
+        case IndicatorCategory::Volatility:
+            return MarketVolatilityIndicators::calculate(bars, config);
         default: {
             IndicatorResult result;
             result.instanceId = config.instanceId;
