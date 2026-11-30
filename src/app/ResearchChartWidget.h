@@ -2,6 +2,7 @@
 
 #include "core/data/CanonicalData.h"
 #include "core/data/MarketData.h"
+#include "application/MarketMovingAverages.h"
 
 #include <QColor>
 #include <QMap>
@@ -27,6 +28,12 @@ public:
         m_mode = Mode::Market;
         m_bars = bars;
         m_observations.clear();
+        m_overlays.clear();
+        update();
+    }
+
+    void setMarketOverlays(const QVector<oqt::application::MovingAverageSeries>& overlays) {
+        m_overlays = overlays;
         update();
     }
 
@@ -34,12 +41,14 @@ public:
         m_mode = Mode::Economic;
         m_observations = observations;
         m_bars.clear();
+        m_overlays.clear();
         update();
     }
 
     void clearData() {
         m_bars.clear();
         m_observations.clear();
+        m_overlays.clear();
         update();
     }
 
@@ -81,6 +90,7 @@ private:
     Mode m_mode = Mode::Market;
     QVector<oqt::data::CanonicalMarketBar> m_bars;
     QVector<oqt::data::CanonicalObservation> m_observations;
+    QVector<oqt::application::MovingAverageSeries> m_overlays;
 
     void drawGrid(QPainter& painter, const QRectF& area) const {
         painter.setPen(QPen(palette().mid().color(), 1, Qt::DotLine));
@@ -103,6 +113,14 @@ private:
             minPrice = qMin(minPrice, bar.low);
             maxPrice = qMax(maxPrice, bar.high);
             if (bar.volume) maxVolume = qMax(maxVolume, *bar.volume);
+        }
+        for (const auto& overlay : m_overlays) {
+            for (const auto& point : overlay.points) {
+                if (point.value && std::isfinite(*point.value)) {
+                    minPrice = qMin(minPrice, *point.value);
+                    maxPrice = qMax(maxPrice, *point.value);
+                }
+            }
         }
         if (qFuzzyCompare(minPrice, maxPrice)) { minPrice -= 1.0; maxPrice += 1.0; }
         const qreal volumeTop = area.top() + area.height() * 0.72;
@@ -129,6 +147,25 @@ private:
                 painter.drawRect(QRectF(x - candleWidth / 2, area.bottom() - h,
                                          candleWidth, h));
             }
+        }
+        const QList<QColor> overlayColors = {QColor(245, 190, 55), QColor(80, 170, 235)};
+        for (qsizetype overlayIndex = 0; overlayIndex < m_overlays.size(); ++overlayIndex) {
+            const auto& overlay = m_overlays.at(overlayIndex);
+            QPolygonF line;
+            for (qsizetype i = 0; i < overlay.points.size() && i < m_bars.size(); ++i) {
+                const auto& point = overlay.points.at(i);
+                if (!point.value || !std::isfinite(*point.value)) {
+                    if (line.size() > 1) painter.drawPolyline(line);
+                    line.clear();
+                    continue;
+                }
+                const qreal x = priceArea.left() + (i + 0.5) * step;
+                line << QPointF(x, y(*point.value));
+            }
+            painter.setPen(QPen(overlayColors.at(static_cast<int>(overlayIndex % overlayColors.size())), 2.0));
+            if (line.size() > 1) painter.drawPolyline(line);
+            painter.drawText(QRectF(priceArea.left() + 8, priceArea.top() + 4 + overlayIndex * 17,
+                                    100, 16), Qt::AlignLeft, overlay.name);
         }
         painter.setPen(palette().text().color());
         painter.drawText(QRectF(4, priceArea.top(), 46, 16), Qt::AlignRight,
