@@ -194,3 +194,15 @@ The original next action after Batch 4B was to audit and implement Batch 4C. Tha
 - Documentation is being synchronized on the Batch 4E implementation branch. Documentation-only commits will trigger CI again and must be verified at their exact resulting HEAD.
 - Next action after documentation verification: present Batch 4E for explicit maintainer acceptance. Do not merge PR #31 without separate explicit authorization.
 - X230 integrated performance profiling remains deferred until the release-candidate stage after Batch 6.
+
+
+## 19. Batch 4F — Market Overview & Pulse source audit (2026-11-30)
+
+- Batch 4E was explicitly accepted by the maintainer. PR #31 remains Draft/Open/Unmerged.
+- Batch 4F audit: `docs/implementation/BATCH_4F_MARKET_OVERVIEW_PULSE_AUDIT.md`, PR [#32](https://github.com/kaajis-kuy/open-quant-terminal/pull/32), branch `planning/batch-4f-market-overview-audit`.
+- Baseline is accepted Batch 4E documentation HEAD `3b18d98fa4e3b4b560795e95ed9ff98307f70b66`.
+- Findings: current local Market catalog and OHLCV query foundations are sufficient for a bounded overview, but the application has no cross-instrument overview read model. Existing LOCAL TAPE is a small dashboard ticker, not a full overview workflow.
+- Proposed scope: local persisted-data Market Overview & Pulse, selected bounded instrument set, deterministic read model, candle and retrieval timestamps, source/provider/interval, currency, quality and stale/empty/partial/unavailable states. No live quote or complete-market claims.
+- FX is deferred: current Yahoo provider descriptor only declares historical OHLCV for equity/ETF/index. No FX operation or asset class is declared; a separate provider/source terms audit is required.
+- No code, schema, provider, network polling, streaming, trading or third-party dependency has been added. Audit only; await explicit maintainer approval before implementation.
+- PR #32 remains Draft/Open/Unmerged; no merge.
