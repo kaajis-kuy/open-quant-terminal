@@ -62,6 +62,8 @@ private:
     void loadEconomicDataset();
     void loadMarketTablePage(qint64 offset);
     void loadEconomicTablePage(qint64 offset);
+    void loadMarketChart();
+    void loadEconomicChart();
     void loadMacroCalendarPage(qint64 offset);
     void exportMarketCsv();
     void exportEconomicCsv();
@@ -116,6 +118,10 @@ private:
     qint64 m_marketTableOffset = 0;
     bool m_marketTableHasMore = false;
     QLabel* m_marketSummary = nullptr;
+    QDateEdit* m_marketChartFromDate = nullptr;
+    QDateEdit* m_marketChartToDate = nullptr;
+    QPushButton* m_marketChartApply = nullptr;
+    QLabel* m_marketChartStatus = nullptr;
     oqt::app::ResearchChartWidget* m_marketChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_marketFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_marketActiveSpecification;
@@ -144,6 +150,10 @@ private:
     qint64 m_economicTableOffset = 0;
     bool m_economicTableHasMore = false;
     QLabel* m_economicSummary = nullptr;
+    QDateEdit* m_economicChartFromDate = nullptr;
+    QDateEdit* m_economicChartToDate = nullptr;
+    QPushButton* m_economicChartApply = nullptr;
+    QLabel* m_economicChartStatus = nullptr;
     oqt::app::ResearchChartWidget* m_economicChart = nullptr;
     oqt::app::ExplorerFilterPanel* m_economicFilterPanel = nullptr;
     oqt::application::ExplorerQuerySpecification m_economicActiveSpecification;
