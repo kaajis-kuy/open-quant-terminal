@@ -278,3 +278,12 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Added `tst_market_momentum_indicators` for RSI known-answer/warm-up, MACD output alignment and invalid fast/slow periods. Tests are authored only and have not been executed.
 - This is calculation-layer progress only: no UI integration, independent oscillator pane or histogram renderer yet. See `docs/implementation/BATCH_4H_4_MOMENTUM_INDICATORS.md`.
 - Verification remains deferred until after Batch 6; no build/test/CI pass is claimed.
+
+
+## Batch 4H-4B — Indicator catalog UI and oscillator panes (2026-11-30)
+
+- Added registry-driven Trend/Momentum dispatcher and Market Explorer catalog panel with generated parameter controls, multiple instances, enable/disable and remove actions.
+- Integrated SMA/EMA legacy controls through the dispatcher; WMA/HMA/VWMA/RSI/MACD are selectable from the catalog.
+- Added independently scaled oscillator panes and MACD histogram rendering. Price and pane series are checked for exact timestamp alignment.
+- Added UI, dispatcher and chart pane test sources; not intentionally executed. Runtime verification remains deferred until after Batch 6.
+- Current catalog has seven definitions only; not a claim of 50+ parity. See `docs/implementation/BATCH_4H_4B_INDICATOR_CATALOG_AND_PANES.md`.
