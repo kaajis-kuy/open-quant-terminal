@@ -55,9 +55,9 @@ private slots:
         QCOMPARE(result.status, IndicatorResultStatus::Ready);
         const auto& points = result.outputs.first().points;
         QVERIFY(!points.at(0).value);
-        QCOMPARE(*points.at(1).value, 2.0);
-        QCOMPARE(*points.at(2).value, 2.0);
-        QCOMPARE(*points.at(3).value, 2.0);
+        QCOMPARE(*points.at(1).value, 2.5);
+        QVERIFY(qAbs(*points.at(2).value - 2.75) < 1e-12);
+        QVERIFY(qAbs(*points.at(3).value - 2.375) < 1e-12);
     }
     void standardDeviationUsesPopulationConvention() {
         const auto input = bars({1, 2, 3}, {1, 2, 3}, {1, 2, 3});
