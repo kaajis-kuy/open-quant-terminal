@@ -45,9 +45,8 @@ private slots:
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile")));
         const auto* status = panel.findChild<QLabel*>(QStringLiteral("dashboardSourceStatus"));
         QVERIFY(status);
-        QVERIFY(panel.findChild<QLabel*>());
-        QVERIFY(panel.findChild<QLabel*>(QStringLiteral("dashboardEyebrow"))->text().contains(
-            QStringLiteral("LOCAL SQLITE")));
+        QVERIFY(status->text().contains(QStringLiteral("LOCAL SQLITE")));
+        QVERIFY(status->text().contains(QStringLiteral("NETWORK: NOT USED")));
     }
 
     void hiddenTilesAreRestoredFromSettings() {
