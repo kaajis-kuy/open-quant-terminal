@@ -79,3 +79,11 @@ Each formula needs a source/reference, input contract, parameter defaults, outpu
 - Batch 4H: SMA/EMA initial slice authored on `feature/batch-4h-moving-average-overlays`; this is not yet 50+ parity.
 - No PR opened for the 4H implementation and no merge performed.
 - No build or test result is claimed.
+
+## 5. CI compile failure triage (2026-11-30)
+
+A push-triggered GitHub Actions run (#877, commit `058192cd0d4decedc0fe35b85dc90ceeac83db43`) reached the Build step and failed while compiling `tests/tst_main_window.cpp`. The failing expression used `findChild<oqt::app::ResearchChartWidget*>()`, but `ResearchChartWidget` intentionally has no `Q_OBJECT` macro. Qt's typed `findChild<T>()` requires that macro on the requested type.
+
+Correction committed as `664054103c63cd23117505102bb619e9ce3c778f`: locate the child as `QWidget*`, assert it exists, then use a checked-by-test-tree `static_cast` to the concrete widget type. This avoids adding unnecessary Qt meta-object machinery to a simple custom widget.
+
+The failed run's Configure step succeeded; Build failed; Run tests was skipped. Other deprecation and ignored-`nodiscard` messages in the log were warnings, not the stopping error. The correction has been statically checked against the exact source diff. No rerun, local build, CTest, or X230 runtime test is claimed; comprehensive verification remains deferred until after Batch 6.
