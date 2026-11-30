@@ -1,9 +1,11 @@
 #include "app/MainWindow.h"
 #include "app/ExplorerFilterPanel.h"
 #include "app/ResearchChartWidget.h"
+#include "app/TechnicalIndicatorPanel.h"
 
 #include "application/DataExplorerQueries.h"
 #include "application/MarketMovingAverages.h"
+#include "application/MarketTechnicalIndicators.h"
 #include "application/ExplorerCsvExporter.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
@@ -430,6 +432,14 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
                      [this] { if (m_marketSmaEnabled->isChecked()) loadMarketChart(); });
     QObject::connect(m_marketEmaPeriod, QOverload<int>::of(&QSpinBox::valueChanged), this,
                      [this] { if (m_marketEmaEnabled->isChecked()) loadMarketChart(); });
+    m_technicalIndicatorPanel = new oqt::app::TechnicalIndicatorPanel(marketPage);
+    m_technicalIndicatorPanel->setObjectName(QStringLiteral("technicalIndicatorPanel"));
+    m_technicalIndicatorPanel->setMaximumHeight(230);
+    m_technicalIndicatorPanel->setConfigurationsChangedCallback(
+        [this](const QVector<oqt::application::IndicatorInstanceConfig>&) {
+            loadMarketChart();
+        });
+    marketLayout->addWidget(m_technicalIndicatorPanel);
     marketLayout->addWidget(m_marketChart);
     m_marketTable = makeTable(marketPage,
         {QStringLiteral("Timestamp (UTC)"), QStringLiteral("Open"), QStringLiteral("High"),
@@ -1144,32 +1154,65 @@ void MainWindow::loadMarketChart() {
     }
 
     m_marketChart->setMarketBars(result->series.bars);
-    QVector<oqt::application::MovingAverageSeries> overlays;
-    QStringList overlayNames;
-    QString indicatorError;
+    QVector<oqt::application::IndicatorInstanceConfig> indicatorConfigs;
     if (m_marketSmaEnabled && m_marketSmaEnabled->isChecked()) {
-        const auto sma = oqt::application::MarketMovingAverages::sma(
-            result->series.bars, m_marketSmaPeriod->value(), &indicatorError);
-        if (!sma) {
-            m_marketChart->clearData();
-            m_marketChartStatus->setText(QStringLiteral("SMA unavailable: %1").arg(indicatorError));
-            return;
-        }
-        overlays.append(*sma);
-        overlayNames.append(sma->name);
+        oqt::application::IndicatorInstanceConfig config;
+        config.instanceId = QStringLiteral("legacy-sma-control");
+        config.indicatorId = QStringLiteral("sma");
+        config.parameters.insert(QStringLiteral("period"), m_marketSmaPeriod->value());
+        indicatorConfigs.append(config);
     }
     if (m_marketEmaEnabled && m_marketEmaEnabled->isChecked()) {
-        const auto ema = oqt::application::MarketMovingAverages::ema(
-            result->series.bars, m_marketEmaPeriod->value(), &indicatorError);
-        if (!ema) {
-            m_marketChart->clearData();
-            m_marketChartStatus->setText(QStringLiteral("EMA unavailable: %1").arg(indicatorError));
-            return;
-        }
-        overlays.append(*ema);
-        overlayNames.append(ema->name);
+        oqt::application::IndicatorInstanceConfig config;
+        config.instanceId = QStringLiteral("legacy-ema-control");
+        config.indicatorId = QStringLiteral("ema");
+        config.parameters.insert(QStringLiteral("period"), m_marketEmaPeriod->value());
+        indicatorConfigs.append(config);
     }
-    m_marketChart->setMarketOverlays(overlays);
+    if (m_technicalIndicatorPanel)
+        indicatorConfigs += m_technicalIndicatorPanel->configurations();
+
+    const auto indicatorResults = oqt::application::MarketTechnicalIndicators::calculateMany(
+        result->series.bars, indicatorConfigs);
+    QVector<oqt::application::IndicatorOutputSeries> priceSeries;
+    QVector<oqt::application::ChartPane> indicatorPanes;
+    QStringList overlayNames;
+    QStringList indicatorWarnings;
+    for (const auto& indicatorResult : indicatorResults) {
+        const auto definition = oqt::application::TechnicalIndicatorRegistry::find(
+            indicatorResult.indicatorId);
+        if (!definition) continue;
+        if (indicatorResult.status == oqt::application::IndicatorResultStatus::InvalidParameters ||
+            indicatorResult.status == oqt::application::IndicatorResultStatus::InvalidInput ||
+            indicatorResult.status == oqt::application::IndicatorResultStatus::CalculationFailed) {
+            indicatorWarnings.append(QStringLiteral("%1: %2")
+                .arg(definition->name, indicatorResult.message));
+            continue;
+        }
+        if (indicatorResult.status == oqt::application::IndicatorResultStatus::InsufficientHistory)
+            indicatorWarnings.append(QStringLiteral("%1: insufficient history").arg(definition->name));
+        if (definition->defaultPane == oqt::application::IndicatorPaneKind::Price) {
+            for (const auto& output : indicatorResult.outputs) {
+                priceSeries.append(output);
+                overlayNames.append(output.label);
+            }
+        } else {
+            oqt::application::ChartPane pane;
+            pane.id = indicatorResult.instanceId;
+            pane.title = definition->name;
+            pane.kind = definition->defaultPane;
+            pane.scale = definition->scale;
+            pane.series = indicatorResult.outputs;
+            indicatorPanes.append(pane);
+            overlayNames.append(definition->name);
+        }
+    }
+    if (!m_marketChart->setPricePaneSeries(priceSeries) ||
+        !m_marketChart->setIndicatorPanes(indicatorPanes)) {
+        m_marketChart->clearData();
+        m_marketChartStatus->setText(QStringLiteral("Indicator chart data rejected: timestamp alignment or pane contract invalid."));
+        return;
+    }
     const auto& series = result->series;
     const QString state = series.bars.isEmpty()
         ? QStringLiteral("Empty")
@@ -1179,9 +1222,11 @@ void MainWindow::loadMarketChart() {
         : series.bars.first().timestamp.toUTC().toString(Qt::ISODate);
     const QString last = series.bars.isEmpty() ? QStringLiteral("—")
         : series.bars.last().timestamp.toUTC().toString(Qt::ISODate);
-    const QString overlaySummary = overlayNames.isEmpty()
-        ? QStringLiteral("no overlays")
+    QString overlaySummary = overlayNames.isEmpty()
+        ? QStringLiteral("no indicators")
         : overlayNames.join(QStringLiteral(", "));
+    if (!indicatorWarnings.isEmpty())
+        overlaySummary += QStringLiteral(" · warnings: ") + indicatorWarnings.join(QStringLiteral("; "));
     m_marketChartStatus->setText(
         QStringLiteral("%1 · %2 bars · %3 → %4 · %5 · retrieved: %6 · source: %7")
             .arg(state).arg(series.bars.size()).arg(first, last, overlaySummary,
