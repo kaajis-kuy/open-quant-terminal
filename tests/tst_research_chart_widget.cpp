@@ -174,21 +174,25 @@ private slots:
         QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
         QCOMPARE(widget.visibleIndicatorPaneIds(), QVector<QString>({QStringLiteral("macd-instance")}));
 
+        rsi.visible = true;
+        QVERIFY(widget.setIndicatorPanes({rsi, macd}));
+        QCOMPARE(widget.visibleIndicatorPaneIds(),
+                 QVector<QString>({QStringLiteral("rsi-instance"), QStringLiteral("macd-instance")}));
         QVERIFY(widget.setIndicatorPanes({macd, rsi}));
         QCOMPARE(widget.visibleIndicatorPaneIds(),
-                 QVector<QString>({QStringLiteral("macd-instance")}));
+                 QVector<QString>({QStringLiteral("macd-instance"), QStringLiteral("rsi-instance")}));
 
         auto duplicate = macd;
         duplicate.id = rsi.id;
         QVERIFY(!widget.setIndicatorPanes({macd, duplicate}));
-        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
         QCOMPARE(widget.visibleIndicatorPaneIds(),
-                 QVector<QString>({QStringLiteral("macd-instance")}));
+                 QVector<QString>({QStringLiteral("macd-instance"), QStringLiteral("rsi-instance")}));
 
         auto blank = rsi;
         blank.id = QStringLiteral("  ");
         QVERIFY(!widget.setIndicatorPanes({blank}));
-        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(2));
     }
 
     void switchingChartModesReplacesPreviousData() {
