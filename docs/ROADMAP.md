@@ -246,3 +246,13 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Batch 4G source-level review found no blocker in independent chart date ranges, ascending chronological queries, 5,000-row bounds, truncation/status/provenance reporting and application query boundaries. Tests remain unexecuted until after Batch 6; do not mark runtime-verified.
 - Batch 4H SMA/EMA is only the first indicator foundation. Revised parity target: at least 50 named selectable technical indicators, grouped by trend, momentum, volatility, volume and price/channel, with multi-output contracts, overlay/oscillator panes, configurable parameters, warm-up/missing-data semantics and deterministic tests.
 - Public Fincept FAQ advertises 50+ indicators; public EquityTechnicalMath source currently exposes at least 20 named calculation families. OQT will implement independently, not copy Fincept code/assets/branding. Detailed evidence and staged plan: `docs/implementation/BATCH_4G_STATIC_VERIFICATION_AND_4H_FINCEPT_PARITY.md`.
+
+## Batch 4H-2 progress — 2026-11-30
+
+- Added generic indicator definition/configuration/result/output-series contracts and explicit price/indicator/volume pane model in `src/application/TechnicalIndicatorContracts.h`.
+- Added strict validation for parameter schemas, parameter values, output cardinality, unique declared outputs, finite-or-unavailable values, and exact strictly chronological timestamp alignment.
+- Migrated `ResearchChartWidget` price overlays to generic output series. Existing SMA/EMA UI remains compatible through an adapter; generic price-series updates are rejected atomically if timestamps do not align.
+- Added deterministic contract and chart-alignment test sources and registered `tst_technical_indicator_contracts` in CMake. Tests for this slice have not been intentionally run.
+- Static documentation: `docs/implementation/BATCH_4H_2_GENERIC_INDICATOR_CONTRACTS.md`.
+- Workflow #881 was automatically triggered by a prior push and completed Configure, Build and CTest successfully on documentation-only commit `1433f9b`; it does not verify the later 4H-2 implementation commits. Full verification remains deferred until after Batch 6.
+- Next: Batch 4H-3 indicator registry and WMA/HMA/VWMA formulas, then multi-output momentum indicators and independent panes. The 50-definition target remains a target, not implemented parity.
