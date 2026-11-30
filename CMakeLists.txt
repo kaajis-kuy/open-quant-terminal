@@ -209,6 +209,18 @@ if(OQT_BUILD_TESTS)
     add_test(NAME tst_market_trend_indicators COMMAND tst_market_trend_indicators)
 
 
+    add_executable(tst_market_momentum_indicators
+        tests/tst_market_momentum_indicators.cpp
+        src/application/MarketMomentumIndicators.h
+        src/application/TechnicalIndicatorRegistry.h
+        src/application/TechnicalIndicatorContracts.h
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_market_momentum_indicators PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_market_momentum_indicators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_market_momentum_indicators COMMAND tst_market_momentum_indicators)
+
     add_executable(tst_dashboard_panel
         tests/tst_dashboard_panel.cpp
         src/app/DashboardPanel.cpp
