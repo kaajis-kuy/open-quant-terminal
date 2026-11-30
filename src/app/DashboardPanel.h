@@ -32,6 +32,7 @@ private:
     void setTileVisible(const QString& id, bool visible);
     void moveTile(const QString& id, int direction);
     void refreshMarketTile();
+    void refreshTickerBar(const QVector<oqt::data::MarketInstrumentCatalogEntry>& entries);
     void refreshWatchlistTile();
     void refreshAlertTile();
     void refreshChartTile();
@@ -42,6 +43,8 @@ private:
     oqt::application::WatchlistWorkspace* m_watchlists = nullptr;
 
     QGridLayout* m_grid = nullptr;
+    QWidget* m_tickerBar = nullptr;
+    QHBoxLayout* m_tickerLayout = nullptr;
     QFrame* m_marketTile = nullptr;
     QFrame* m_chartTile = nullptr;
     QFrame* m_watchlistTile = nullptr;
