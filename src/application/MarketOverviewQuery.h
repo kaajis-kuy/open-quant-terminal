@@ -80,6 +80,12 @@ public:
                 result.instruments.append(std::move(row));
                 continue;
             }
+            if (entry.qualityStatus == oqt::data::DataStatus::Failed) {
+                row.status = QStringLiteral("FAILED");
+                row.errorMessage = QStringLiteral("Catalog reports a failed data quality state");
+                result.instruments.append(std::move(row));
+                continue;
+            }
 
             QString loadError;
             const auto series = m_loader(entry, &loadError);

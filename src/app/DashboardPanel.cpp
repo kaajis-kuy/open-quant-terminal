@@ -93,7 +93,19 @@ DashboardPanel::DashboardPanel(
       m_watchlists(watchlists),
       m_marketOverview(marketOverview) {
     setObjectName(QStringLiteral("dashboardPanel"));
-    const QByteArray savedState = QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
+    QSettings settings;
+    const QStringList legacyIds{QStringLiteral("market"), QStringLiteral("chart"),
+                                QStringLiteral("watchlists"), QStringLiteral("alerts")};
+    if (settings.value(QStringLiteral("dashboard/layoutVersion"), 1).toInt() < 2) {
+        QStringList visible = settings.value(QStringLiteral("dashboard/visibleTiles"), legacyIds).toStringList();
+        if (!visible.contains(QStringLiteral("overview"))) visible.append(QStringLiteral("overview"));
+        settings.setValue(QStringLiteral("dashboard/visibleTiles"), visible);
+        QStringList order = settings.value(QStringLiteral("dashboard/tileOrder"), legacyIds).toStringList();
+        if (!order.contains(QStringLiteral("overview"))) order.append(QStringLiteral("overview"));
+        settings.setValue(QStringLiteral("dashboard/tileOrder"), order);
+        settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
+    }
+    const QByteArray savedState = settings.value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
     buildUi();
     bool restored = false;
     if (!savedState.isEmpty()) {
@@ -187,6 +199,7 @@ void DashboardPanel::buildUi() {
         QSettings settings;
         settings.remove(QStringLiteral("dashboard/dockState/v1"));
         settings.remove(QStringLiteral("dashboard/dockGeometry/v1"));
+        settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
         settings.setValue(QStringLiteral("dashboard/tileOrder"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart"),
                         QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")});
@@ -396,6 +409,7 @@ void DashboardPanel::applyTileVisibility() {
 void DashboardPanel::saveDockLayout() {
     if (!m_layoutReady || !m_workspace || m_docks.size() != 5) return;
     QSettings settings;
+    settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
     settings.setValue(QStringLiteral("dashboard/dockState/v1"), m_workspace->saveState(1));
     settings.setValue(QStringLiteral("dashboard/dockGeometry/v1"), m_workspace->saveGeometry());
 }
@@ -491,18 +505,20 @@ void DashboardPanel::refreshOverviewTile() {
         put(m_overviewTable, row, 2, change);
         put(m_overviewTable, row, 3, entry.providerId);
         put(m_overviewTable, row, 4, entry.interval);
-        put(m_overviewTable, row, 5, candleAt);
-        put(m_overviewTable, row, 6, retrievedAt);
-        put(m_overviewTable, row, 7, item.status);
+        put(m_overviewTable, row, 5, entry.currency.isEmpty() ? QStringLiteral("—") : entry.currency);
+        put(m_overviewTable, row, 6, candleAt);
+        put(m_overviewTable, row, 7, retrievedAt);
+        put(m_overviewTable, row, 8, item.status);
         if (!item.changeUnavailableReason.isEmpty())
             m_overviewTable->item(row, 2)->setToolTip(item.changeUnavailableReason);
         if (!item.errorMessage.isEmpty())
-            m_overviewTable->item(row, 7)->setToolTip(item.errorMessage);
+            m_overviewTable->item(row, 8)->setToolTip(item.errorMessage);
         else
-            m_overviewTable->item(row, 7)->setToolTip(
-                QStringLiteral("Catalog quality: %1%2")
+            m_overviewTable->item(row, 8)->setToolTip(
+                QStringLiteral("Catalog quality: %1%2%3")
                     .arg(qualityName(entry.qualityStatus),
-                         entry.isPartial ? QStringLiteral(" · partial") : QString()));
+                         entry.isPartial ? QStringLiteral(" · partial") : QString(),
+                         entry.sourceUrl.isEmpty() ? QString() : QStringLiteral(" · %1").arg(entry.sourceUrl)));
     }
     m_overviewTable->resizeRowsToContents();
     QString summary = QStringLiteral("%1 of %2 local series · persisted data only · NOT LIVE")

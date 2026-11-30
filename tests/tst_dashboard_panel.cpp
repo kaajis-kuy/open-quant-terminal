@@ -70,7 +70,24 @@ private slots:
         QVERIFY(!marketDock->isHidden());
         QVERIFY(watchlistDock->isHidden());
         QVERIFY(alertDock->isHidden());
-        QVERIFY(overviewDock->isHidden());
+        QVERIFY(!overviewDock->isHidden());
+    }
+
+
+    void legacyLayoutAddsNewOverviewPanelByDefault() {
+        QSettings().clear();
+        QSettings().setValue(QStringLiteral("dashboard/visibleTiles"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart")});
+        QSettings().setValue(QStringLiteral("dashboard/tileOrder"),
+            QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+        oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        auto* overviewDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_overview"));
+        QVERIFY(overviewDock);
+        QVERIFY(!overviewDock->isHidden());
+        QVERIFY(QSettings().value(QStringLiteral("dashboard/layoutVersion")).toInt() >= 2);
+        const QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder")).toStringList();
+        QVERIFY(order.contains(QStringLiteral("overview")));
     }
 
     void nativeDockPanelsSupportFloatingAndPersistState() {

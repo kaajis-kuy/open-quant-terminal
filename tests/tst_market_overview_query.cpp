@@ -90,6 +90,18 @@ private slots:
         QCOMPARE(result->instruments.at(1).errorMessage, QStringLiteral("read failed"));
     }
 
+
+    void partialQualityIsNotReportedAsReady() {
+        MarketOverviewQuery query([](const data::MarketInstrumentCatalogEntry&, QString*) {
+            return std::optional<data::CanonicalMarketSeries>(series(100.0, 101.0));
+        });
+        const auto result = query.execute({entry(QStringLiteral("PARTIAL"), 2,
+                                                  data::DataStatus::Partial)});
+        QVERIFY(result);
+        QCOMPARE(result->instruments.first().status, QStringLiteral("PARTIAL"));
+        QVERIFY(result->instruments.first().percentageChange);
+    }
+
     void boundsAndOrderingAreDeterministic() {
         MarketOverviewQuery query([](const data::MarketInstrumentCatalogEntry&, QString*) {
             return std::optional<data::CanonicalMarketSeries>(series(10.0, 11.0));
