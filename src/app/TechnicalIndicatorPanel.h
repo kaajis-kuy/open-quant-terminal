@@ -20,6 +20,7 @@
 
 #include <functional>
 #include <utility>
+#include <algorithm>
 
 namespace oqt::app {
 
@@ -48,6 +49,10 @@ public:
         m_addButton = new QPushButton(QStringLiteral("Add indicator"), this);
         m_addButton->setObjectName(QStringLiteral("addTechnicalIndicatorButton"));
         actions->addWidget(m_addButton);
+        m_cancelEditButton = new QPushButton(QStringLiteral("Cancel edit"), this);
+        m_cancelEditButton->setObjectName(QStringLiteral("cancelIndicatorEditButton"));
+        m_cancelEditButton->hide();
+        actions->addWidget(m_cancelEditButton);
         actions->addStretch(1);
         root->addLayout(actions);
 
@@ -60,6 +65,8 @@ public:
                          this, [this] { rebuildParameterEditor(); });
         QObject::connect(m_addButton, &QPushButton::clicked,
                          this, [this] { addCurrentIndicator(); });
+        QObject::connect(m_cancelEditButton, &QPushButton::clicked,
+                         this, [this] { cancelEdit(); });
         rebuildParameterEditor();
     }
 
@@ -86,16 +93,21 @@ private:
         oqt::application::IndicatorInstanceConfig config;
         QWidget* row = nullptr;
         QCheckBox* enabled = nullptr;
+        QLabel* parameterSummary = nullptr;
+        QCheckBox* paneVisible = nullptr;
     };
 
     QComboBox* m_selector = nullptr;
     QGroupBox* m_parameterGroup = nullptr;
     QFormLayout* m_parameterForm = nullptr;
     QPushButton* m_addButton = nullptr;
+    QPushButton* m_cancelEditButton = nullptr;
+    QString m_editingInstanceId;
     QGroupBox* m_instancesGroup = nullptr;
     QVBoxLayout* m_instancesLayout = nullptr;
     QVector<ParameterEditor> m_editors;
     QVector<InstanceRow> m_instances;
+    QMap<QString, bool> m_paneVisibility;
     ConfigurationsChanged m_callback;
 
     void clearParameterEditors() {
@@ -144,9 +156,70 @@ private:
                 combo->setObjectName(QStringLiteral("indicatorParameter_%1").arg(parameter.id));
                 editor = combo;
             }
+            if (!m_editingInstanceId.isEmpty()) {
+                for (const auto& instance : m_instances) {
+                    if (instance.config.instanceId != m_editingInstanceId) continue;
+                    const QVariant current = instance.config.parameters.value(
+                        parameter.id, parameter.defaultValue);
+                    if (parameter.type == oqt::application::IndicatorParameterType::Integer)
+                        static_cast<QSpinBox*>(editor)->setValue(current.toInt());
+                    else if (parameter.type == oqt::application::IndicatorParameterType::Number)
+                        static_cast<QDoubleSpinBox*>(editor)->setValue(current.toDouble());
+                    else if (parameter.type == oqt::application::IndicatorParameterType::Boolean)
+                        static_cast<QCheckBox*>(editor)->setChecked(current.toBool());
+                    else
+                        static_cast<QComboBox*>(editor)->setCurrentText(current.toString());
+                    break;
+                }
+            }
             m_parameterForm->addRow(parameter.label, editor);
             m_editors.append({parameter.id, parameter.type, editor});
         }
+    }
+
+    void beginEdit(const QString& instanceId) {
+        const auto it = std::find_if(m_instances.cbegin(), m_instances.cend(),
+            [&instanceId](const InstanceRow& row) { return row.config.instanceId == instanceId; });
+        if (it == m_instances.cend()) return;
+        m_editingInstanceId = instanceId;
+        const int index = m_selector->findData(it->config.indicatorId);
+        if (index < 0) { m_editingInstanceId.clear(); return; }
+        m_selector->setCurrentIndex(index);
+        rebuildParameterEditor();
+        m_addButton->setText(QStringLiteral("Apply changes"));
+        m_cancelEditButton->show();
+    }
+
+    void cancelEdit() {
+        m_editingInstanceId.clear();
+        m_addButton->setText(QStringLiteral("Add indicator"));
+        m_cancelEditButton->hide();
+        rebuildParameterEditor();
+    }
+
+    void moveInstance(const QString& instanceId, int direction) {
+        for (qsizetype i = 0; i < m_instances.size(); ++i) {
+            if (m_instances.at(i).config.instanceId != instanceId) continue;
+            const qsizetype target = i + direction;
+            if (target < 0 || target >= m_instances.size()) return;
+            m_instances.swapItemsAt(i, target);
+            m_instancesLayout->removeWidget(m_instances.at(i).row);
+            m_instancesLayout->removeWidget(m_instances.at(target).row);
+            m_instancesLayout->insertWidget(i, m_instances.at(i).row);
+            m_instancesLayout->insertWidget(target, m_instances.at(target).row);
+            notifyChanged();
+            return;
+        }
+    }
+
+    [[nodiscard]] QVector<QString> orderedInstanceIds() const {
+        QVector<QString> ids;
+        for (const auto& instance : m_instances) ids.append(instance.config.instanceId);
+        return ids;
+    }
+
+    [[nodiscard]] bool paneVisible(const QString& instanceId) const {
+        return m_paneVisibility.value(instanceId, true);
     }
 
     void addCurrentIndicator() {
@@ -154,9 +227,17 @@ private:
         const auto definition = oqt::application::TechnicalIndicatorRegistry::find(indicatorId);
         if (!definition) return;
         oqt::application::IndicatorInstanceConfig config;
-        config.instanceId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        config.indicatorId = indicatorId;
-        config.enabled = true;
+        const bool editing = !m_editingInstanceId.isEmpty();
+        if (editing) {
+            const auto it = std::find_if(m_instances.cbegin(), m_instances.cend(),
+                [this](const InstanceRow& row) { return row.config.instanceId == m_editingInstanceId; });
+            if (it == m_instances.cend() || it->config.indicatorId != indicatorId) return;
+            config = it->config;
+        } else {
+            config.instanceId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            config.indicatorId = indicatorId;
+            config.enabled = true;
+        }
         for (const auto& parameter : m_editors) {
             QVariant value;
             if (parameter.type == oqt::application::IndicatorParameterType::Integer)
@@ -170,6 +251,20 @@ private:
             config.parameters.insert(parameter.id, value);
         }
 
+        if (editing) {
+            const auto errors = oqt::application::TechnicalIndicatorContracts::validateConfig(*definition, config);
+            if (!errors.isEmpty()) return;
+            for (auto& instance : m_instances) {
+                if (instance.config.instanceId != config.instanceId) continue;
+                instance.config = config;
+                instance.parameterSummary->setText(parameterText(config.parameters));
+                notifyChanged();
+                cancelEdit();
+                return;
+            }
+            return;
+        }
+
         auto* row = new QWidget(m_instancesGroup);
         auto* layout = new QHBoxLayout(row);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -177,13 +272,37 @@ private:
         enabled->setChecked(true);
         enabled->setObjectName(QStringLiteral("indicatorEnabled_%1").arg(config.instanceId));
         auto* parameterSummary = new QLabel(parameterText(config.parameters), row);
+        auto* edit = new QPushButton(QStringLiteral("Edit"), row);
+        edit->setObjectName(QStringLiteral("editIndicator_%1").arg(config.instanceId));
+        auto* paneVisible = new QCheckBox(QStringLiteral("Pane"), row);
+        paneVisible->setChecked(true);
+        paneVisible->setObjectName(QStringLiteral("indicatorPaneVisible_%1").arg(config.instanceId));
+        auto* up = new QPushButton(QStringLiteral("↑"), row);
+        auto* down = new QPushButton(QStringLiteral("↓"), row);
         auto* remove = new QPushButton(QStringLiteral("Remove"), row);
         layout->addWidget(enabled);
         layout->addWidget(parameterSummary, 1);
+        layout->addWidget(paneVisible);
+        layout->addWidget(up);
+        layout->addWidget(down);
+        layout->addWidget(edit);
         layout->addWidget(remove);
         m_instancesLayout->addWidget(row);
         const QString instanceId = config.instanceId;
-        m_instances.append({config, row, enabled});
+        m_instances.append({config, row, enabled, parameterSummary, paneVisible});
+        QObject::connect(edit, &QPushButton::clicked, this, [this, instanceId] {
+            beginEdit(instanceId);
+        });
+        QObject::connect(paneVisible, &QCheckBox::toggled, this, [this, instanceId](bool visible) {
+            m_paneVisibility.insert(instanceId, visible);
+            notifyChanged();
+        });
+        QObject::connect(up, &QPushButton::clicked, this, [this, instanceId] {
+            moveInstance(instanceId, -1);
+        });
+        QObject::connect(down, &QPushButton::clicked, this, [this, instanceId] {
+            moveInstance(instanceId, 1);
+        });
         QObject::connect(enabled, &QCheckBox::toggled, this, [this, instanceId](bool value) {
             for (auto& instance : m_instances) {
                 if (instance.config.instanceId == instanceId) {
