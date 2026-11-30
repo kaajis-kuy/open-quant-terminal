@@ -56,9 +56,15 @@ private slots:
         QSettings().setValue(QStringLiteral("dashboard/visibleTiles"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart")});
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
-        QVERIFY(!panel.findChild<QFrame*>(QStringLiteral("dashboardMarketTile"))->isHidden());
-        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile"))->isHidden());
-        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile"))->isHidden());
+        auto* marketDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_market"));
+        auto* watchlistDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_watchlists"));
+        auto* alertDock = panel.findChild<QDockWidget*>(QStringLiteral("dashboardDock_alerts"));
+        QVERIFY(marketDock);
+        QVERIFY(watchlistDock);
+        QVERIFY(alertDock);
+        QVERIFY(!marketDock->isHidden());
+        QVERIFY(watchlistDock->isHidden());
+        QVERIFY(alertDock->isHidden());
     }
 
     void nativeDockPanelsSupportFloatingAndPersistState() {
