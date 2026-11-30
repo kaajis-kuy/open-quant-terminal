@@ -149,3 +149,14 @@ The maintainer approved the proposed 4B implementation boundary on 2026-11-30. I
 - Push workflow #46292878412: Configure, Build and Run tests SUCCESS; 34/34 tests passed, 0 failed.
 - PR workflow #46292883104: Configure, Build and Run tests SUCCESS; PR merge checkout included head `05bbd55c8e1e2d82309c0052af275e1abf055ba5` on accepted base `bca4ca1334ba287972dd3322a21b9c8bd7aef127`; 34/34 tests passed, 0 failed.
 - Implementation/CI verification is complete; final maintainer acceptance remains a separate gate. PR #27 remains Draft/Open/Unmerged. X230 verification remains deferred until after Batch 6 / release-candidate stage.
+
+
+## 11. Backslash regression test and corrected exact-head verification (2026-11-30)
+
+- A final test-hardening change added explicit Market and Economic backslash literal-search coverage.
+- The first PR CI run #46296625294 correctly failed in the Economic fixture: after changing the dataset identifiers, its observations still carried the original fixture identifiers. Configure and Build passed; 33/34 tests passed.
+- Corrected the test fixture so every observation uses the same providerId and datasetId as its containing dataset. Production code was not changed by this correction.
+- Fix commit: `f77d099d63328f2516b2bcf9c6e3efad70c24654`.
+- PR CI run #46299763395 checked out merge commit `1c3057f`, containing fix commit `f77d099d63328f2516b2bcf9c6e3efad70c24654` merged into accepted Batch 4A baseline `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
+- Configure: SUCCESS. Build: SUCCESS. Run tests: SUCCESS — 34/34 passed, 0 failed (CTest total 11.92 seconds).
+- This supersedes the earlier in-progress/initial verification notes above for the corrected test commit. Batch 4B is ready for explicit maintainer acceptance; PR #27 remains Draft/Open/Unmerged. No merge performed. Batch 4C remains blocked until acceptance.
