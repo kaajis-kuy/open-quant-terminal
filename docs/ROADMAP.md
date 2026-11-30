@@ -269,3 +269,12 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Added pure generic-result calculations for WMA/HMA/VWMA; SMA/EMA are adapted from the existing calculation module. VWMA resets on missing/invalid/negative volume; all outputs remain timestamp-aligned and preserve unavailable warm-up values.
 - Added deterministic test source and CMake target for registry membership, known answers, warm-up, missing-volume reset, invalid parameters and timestamp alignment. Tests are authored but not intentionally executed.
 - Details: `docs/implementation/BATCH_4H_3_TREND_INDICATORS.md`. Five of the target 50 named indicators are now represented in the registry/calculation layer; catalog UI and chart integration for WMA/HMA/VWMA remain outstanding.
+
+
+## Batch 4H-4A — Momentum calculation foundation (2026-11-30)
+
+- Registry now includes RSI and MACD definitions. RSI uses Wilder smoothing and a fixed 0..100 scale; MACD exposes MACD, signal and histogram outputs.
+- Added `MarketMomentumIndicators` with contiguous-run EMA seeding, warm-up optionals, explicit parameter validation and timestamp-aligned multi-output results.
+- Added `tst_market_momentum_indicators` for RSI known-answer/warm-up, MACD output alignment and invalid fast/slow periods. Tests are authored only and have not been executed.
+- This is calculation-layer progress only: no UI integration, independent oscillator pane or histogram renderer yet. See `docs/implementation/BATCH_4H_4_MOMENTUM_INDICATORS.md`.
+- Verification remains deferred until after Batch 6; no build/test/CI pass is claimed.
