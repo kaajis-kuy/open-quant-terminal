@@ -39,6 +39,7 @@ private slots:
 
     void createsTerminalTilesAndHonestSourceStatus() {
         oqt::app::DashboardPanel panel(nullptr, nullptr, nullptr);
+        QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardTickerBar")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardMarketTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardChartTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile")));
