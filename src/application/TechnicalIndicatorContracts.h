@@ -232,6 +232,11 @@ public:
             errors << QStringLiteral("Output length does not match chart time axis");
             return errors;
         }
+        for (qsizetype i = 1; i < timeAxis.size(); ++i) {
+            if (!timeAxis.at(i - 1).isValid() || !timeAxis.at(i).isValid() ||
+                timeAxis.at(i) <= timeAxis.at(i - 1))
+                errors << QStringLiteral("Chart time axis must be strictly chronological");
+        }
         for (qsizetype i = 0; i < series.points.size(); ++i) {
             const auto& point = series.points.at(i);
             if (!point.timestamp.isValid() || point.timestamp != timeAxis.at(i))
@@ -248,8 +253,11 @@ public:
         QStringList errors;
         if (result.indicatorId != definition.id)
             errors << QStringLiteral("Result indicator id does not match definition");
+        if (result.instanceId.trimmed().isEmpty())
+            errors << QStringLiteral("Result instance id is required");
         if (result.outputs.size() != definition.outputs.size())
             errors << QStringLiteral("Result output count does not match definition");
+        QMap<QString, bool> seen;
         for (const auto& output : result.outputs) {
             bool declared = false;
             for (const auto& expected : definition.outputs) {
@@ -257,7 +265,14 @@ public:
             }
             if (!declared)
                 errors << QStringLiteral("Undeclared output id: %1").arg(output.outputId);
+            if (seen.contains(output.outputId))
+                errors << QStringLiteral("Duplicate result output id: %1").arg(output.outputId);
+            seen.insert(output.outputId, true);
             errors.append(validateOutputSeries(output, timeAxis));
+        }
+        for (const auto& expected : definition.outputs) {
+            if (!seen.contains(expected.id))
+                errors << QStringLiteral("Missing result output id: %1").arg(expected.id);
         }
         if (result.status == IndicatorResultStatus::Ready && !result.message.isEmpty())
             errors << QStringLiteral("Ready result should not carry an error message");
