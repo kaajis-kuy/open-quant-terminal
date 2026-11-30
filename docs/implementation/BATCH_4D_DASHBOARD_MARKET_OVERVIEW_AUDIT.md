@@ -112,3 +112,13 @@ Add a local dashboard workspace that composes a small set of reusable tiles from
 Batch 4C was explicitly accepted by the maintainer after exact-head GitHub Actions push and PR workflows passed on `c75ff1244fa828834964ab5778de92a106dc77c8`: Linux / Qt 6.8.3 Configure and Build succeeded; CTest 37/37 passed, 0 failed. PR #28 remains Draft/Open/Unmerged.
 
 Batch 4D source audit is prepared on a branch based on that accepted 4C HEAD. No Batch 4D implementation has started. Next action: maintainer approval of this audit and its scope.
+
+
+## 9. Maintainer approval and visual reference (2026-11-30)
+
+- Maintainer approved Batch 4D and explicitly requested that OQT be made as visually and functionally similar to Fincept Terminal as reasonably possible.
+- Fincept reference research: its public architecture describes a native multi-panel workstation with reusable dashboard widgets, screen routing, a theme system, and a dashboard canvas with configurable tiles. OQT adopts these high-level UX patterns while retaining its own code, naming, domain model and modular-monolith boundaries.
+- Reference repository: https://github.com/Fincept-Corporation/FinceptTerminal (public open-source edition, AGPL-3.0). No Fincept source code, images, icons, fonts, branding or proprietary Enterprise material is copied into OQT. This is an original implementation based on general interaction patterns; review licensing independently before any future code reuse.
+- Initial implementation slice: dark terminal shell, Market Catalog / Market Chart / Watchlists / Local Alerts tiles, manual local-data refresh, persistent tile visibility and ordering, and an explicit local-SQLite/no-network status line.
+- Initial grid is a responsive two-column arrangement. Drag-resize, floating/docking panels, named layouts/templates and command palette are follow-up work only if they fit the verified scope and test budget; do not add a third-party docking dependency without a separate audit.
+- Data remains read-only by default. Dashboard reads use existing application queries and WatchlistWorkspace; it does not call providers or trigger refresh.
