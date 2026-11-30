@@ -199,3 +199,13 @@ R1 completion does not mean R0 governance is complete; repository license and ot
 R1 (Market Explorer + Economic Data Explorer) is the first foundation slice, not the final scope. Continue through the domain milestones and add follow-up work where the parity inventory reveals gaps. Full Feature Edition is the primary product and is built first; Lite Edition follows only after the full-feature baseline is stable and measured.
 
 Feature parity is assessed by demonstrated user workflows and acceptance criteria, not by matching directory names or counting screens. Enterprise-only Fincept capabilities and third-party provider access must be treated as separate entitlement/legal verification items; OQT must implement its own lawful equivalents where possible.
+
+
+## Batch 4F audit status — 2026-11-30
+
+- Batch 4E was explicitly accepted by the maintainer on 2026-11-30; PR #31 remains Draft/Open/Unmerged.
+- Batch 4F source audit is recorded in [BATCH_4F_MARKET_OVERVIEW_PULSE_AUDIT.md](implementation/BATCH_4F_MARKET_OVERVIEW_PULSE_AUDIT.md), PR [#32](https://github.com/kaajis-kuy/open-quant-terminal/pull/32).
+- Audit finding: current application query/read models cover one persisted market series at a time; no cross-instrument Market Overview read model exists.
+- Recommendation: bounded, deterministic, local persisted-data Market Overview & Pulse with provenance, candle/retrieval timestamps, quality and honest stale/empty states.
+- FX remains deferred pending a separate source, terms, attribution, rate-limit and redistribution review. Current Yahoo descriptor declares historical OHLCV for equity/ETF/index only.
+- PR #32 is documentation-only and remains Draft/Open/Unmerged. No implementation has started; await explicit maintainer approval.
