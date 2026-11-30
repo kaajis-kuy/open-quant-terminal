@@ -1057,6 +1057,14 @@ private slots:
         QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("marketChartToDate")));
         QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("economicChartFromDate")));
         QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("economicChartToDate")));
+        auto* marketFrom = window.findChild<QDateEdit*>(QStringLiteral("marketChartFromDate"));
+        auto* marketTo = window.findChild<QDateEdit*>(QStringLiteral("marketChartToDate"));
+        auto* economicFrom = window.findChild<QDateEdit*>(QStringLiteral("economicChartFromDate"));
+        auto* economicTo = window.findChild<QDateEdit*>(QStringLiteral("economicChartToDate"));
+        marketFrom->setDate(QDate(2026, 11, 1));
+        marketTo->setDate(QDate(2026, 11, 30));
+        economicFrom->setDate(QDate(2026, 11, 1));
+        economicTo->setDate(QDate(2026, 11, 30));
 
         window.findChild<QPushButton*>(QStringLiteral("loadMarketSeriesButton"))->click();
         QCOMPARE(marketSpecifications.size(), 2);
@@ -1075,6 +1083,10 @@ private slots:
                  oqt::application::FilterOperator::GreaterOrEqual);
         QCOMPARE(marketSpecifications.at(1).filters.at(1).operation,
                  oqt::application::FilterOperator::LessThan);
+        QCOMPARE(marketSpecifications.at(1).filters.at(0).value,
+                 QStringLiteral("2026-11-01T00:00:00.000Z"));
+        QCOMPARE(marketSpecifications.at(1).filters.at(1).value,
+                 QStringLiteral("2026-12-01T00:00:00.000Z"));
 
         window.findChild<QPushButton*>(QStringLiteral("marketTableNextButton"))->click();
         QCOMPARE(marketSpecifications.size(), 3);
@@ -1100,6 +1112,10 @@ private slots:
                  oqt::application::FilterOperator::GreaterOrEqual);
         QCOMPARE(economicSpecifications.at(1).filters.at(1).operation,
                  oqt::application::FilterOperator::LessOrEqual);
+        QCOMPARE(economicSpecifications.at(1).filters.at(0).value,
+                 QStringLiteral("2026-11-01"));
+        QCOMPARE(economicSpecifications.at(1).filters.at(1).value,
+                 QStringLiteral("2026-11-30"));
 
         window.findChild<QPushButton*>(QStringLiteral("economicTableNextButton"))->click();
         QCOMPARE(economicSpecifications.size(), 3);
