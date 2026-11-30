@@ -99,8 +99,13 @@ private:
     ConfigurationsChanged m_callback;
 
     void clearParameterEditors() {
-        while (auto* item = m_parameterForm->takeAt(0)) {
-            if (item->widget()) item->widget()->deleteLater();
+        // Remove and destroy each row synchronously. deleteLater() leaves old
+        // named editors discoverable until the event loop runs, so findChild()
+        // can return a stale editor after the selected indicator changes.
+        while (m_parameterForm->count() > 0) {
+            auto* item = m_parameterForm->takeAt(0);
+            if (!item) break;
+            if (auto* widget = item->widget()) delete widget;
             delete item;
         }
         m_editors.clear();
