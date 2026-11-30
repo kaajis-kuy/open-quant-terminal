@@ -40,7 +40,10 @@ private:
 private slots:
     void registryExposesCurrentIndicatorFamily() {
         const auto definitions = TechnicalIndicatorRegistry::definitions();
-        QCOMPARE(definitions.size(), 11);
+        QCOMPARE(definitions.size(), 14);
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("obv")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("volume_sma")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("mfi")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("sma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("ema")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("wma")));
