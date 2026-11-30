@@ -3,6 +3,7 @@
 #include "app/ResearchChartWidget.h"
 
 #include "application/DataExplorerQueries.h"
+#include "application/MarketMovingAverages.h"
 #include "application/ExplorerCsvExporter.h"
 #include "application/CatalogQueries.h"
 #include "application/RefreshTaskController.h"
@@ -11,6 +12,8 @@
 #include "application/EconomicProviderCatalog.h"
 
 #include <QHeaderView>
+#include <QCheckBox>
+#include <QSpinBox>
 #include <QAction>
 #include <QMenu>
 #include <QFileDialog>
@@ -399,10 +402,34 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     marketChartControls->addWidget(new QLabel(QStringLiteral("To"), marketPage));
     marketChartControls->addWidget(m_marketChartToDate);
     marketChartControls->addWidget(m_marketChartApply);
+    m_marketSmaEnabled = new QCheckBox(QStringLiteral("SMA"), marketPage);
+    m_marketSmaEnabled->setObjectName("marketSmaEnabled");
+    m_marketSmaPeriod = new QSpinBox(marketPage);
+    m_marketSmaPeriod->setObjectName("marketSmaPeriod");
+    m_marketSmaPeriod->setRange(1, 5000);
+    m_marketSmaPeriod->setValue(20);
+    m_marketEmaEnabled = new QCheckBox(QStringLiteral("EMA"), marketPage);
+    m_marketEmaEnabled->setObjectName("marketEmaEnabled");
+    m_marketEmaPeriod = new QSpinBox(marketPage);
+    m_marketEmaPeriod->setObjectName("marketEmaPeriod");
+    m_marketEmaPeriod->setRange(1, 5000);
+    m_marketEmaPeriod->setValue(50);
+    marketChartControls->addWidget(m_marketSmaEnabled);
+    marketChartControls->addWidget(m_marketSmaPeriod);
+    marketChartControls->addWidget(m_marketEmaEnabled);
+    marketChartControls->addWidget(m_marketEmaPeriod);
     marketChartControls->addWidget(m_marketChartStatus, 1);
     marketLayout->addLayout(marketChartControls);
     QObject::connect(m_marketChartApply, &QPushButton::clicked, this,
                      [this] { loadMarketChart(); });
+    QObject::connect(m_marketSmaEnabled, &QCheckBox::toggled, this,
+                     [this] { loadMarketChart(); });
+    QObject::connect(m_marketEmaEnabled, &QCheckBox::toggled, this,
+                     [this] { loadMarketChart(); });
+    QObject::connect(m_marketSmaPeriod, QOverload<int>::of(&QSpinBox::valueChanged), this,
+                     [this] { if (m_marketSmaEnabled->isChecked()) loadMarketChart(); });
+    QObject::connect(m_marketEmaPeriod, QOverload<int>::of(&QSpinBox::valueChanged), this,
+                     [this] { if (m_marketEmaEnabled->isChecked()) loadMarketChart(); });
     marketLayout->addWidget(m_marketChart);
     m_marketTable = makeTable(marketPage,
         {QStringLiteral("Timestamp (UTC)"), QStringLiteral("Open"), QStringLiteral("High"),
@@ -1117,6 +1144,32 @@ void MainWindow::loadMarketChart() {
     }
 
     m_marketChart->setMarketBars(result->series.bars);
+    QVector<oqt::application::MovingAverageSeries> overlays;
+    QStringList overlayNames;
+    QString indicatorError;
+    if (m_marketSmaEnabled && m_marketSmaEnabled->isChecked()) {
+        const auto sma = oqt::application::MarketMovingAverages::sma(
+            result->series.bars, m_marketSmaPeriod->value(), &indicatorError);
+        if (!sma) {
+            m_marketChart->clearData();
+            m_marketChartStatus->setText(QStringLiteral("SMA unavailable: %1").arg(indicatorError));
+            return;
+        }
+        overlays.append(*sma);
+        overlayNames.append(sma->name);
+    }
+    if (m_marketEmaEnabled && m_marketEmaEnabled->isChecked()) {
+        const auto ema = oqt::application::MarketMovingAverages::ema(
+            result->series.bars, m_marketEmaPeriod->value(), &indicatorError);
+        if (!ema) {
+            m_marketChart->clearData();
+            m_marketChartStatus->setText(QStringLiteral("EMA unavailable: %1").arg(indicatorError));
+            return;
+        }
+        overlays.append(*ema);
+        overlayNames.append(ema->name);
+    }
+    m_marketChart->setMarketOverlays(overlays);
     const auto& series = result->series;
     const QString state = series.bars.isEmpty()
         ? QStringLiteral("Empty")
@@ -1126,9 +1179,12 @@ void MainWindow::loadMarketChart() {
         : series.bars.first().timestamp.toUTC().toString(Qt::ISODate);
     const QString last = series.bars.isEmpty() ? QStringLiteral("—")
         : series.bars.last().timestamp.toUTC().toString(Qt::ISODate);
+    const QString overlaySummary = overlayNames.isEmpty()
+        ? QStringLiteral("no overlays")
+        : overlayNames.join(QStringLiteral(", "));
     m_marketChartStatus->setText(
-        QStringLiteral("%1 · %2 bars · %3 → %4 · retrieved: %5 · source: %6")
-            .arg(state).arg(series.bars.size()).arg(first, last,
+        QStringLiteral("%1 · %2 bars · %3 → %4 · %5 · retrieved: %6 · source: %7")
+            .arg(state).arg(series.bars.size()).arg(first, last, overlaySummary,
                 series.provenance.retrievedAt.isValid()
                     ? series.provenance.retrievedAt.toUTC().toString(Qt::ISODate)
                     : QStringLiteral("unknown"),
