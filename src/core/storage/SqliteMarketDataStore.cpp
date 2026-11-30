@@ -208,7 +208,7 @@ bool SqliteMarketDataStore::backupTo(const QString& destinationPath,
 }
 
 bool SqliteMarketDataStore::initializeSchema(QString* errorMessage) {
-    constexpr int currentSchemaVersion = 2;
+    constexpr int currentSchemaVersion = 3;
 
     QSqlQuery foreignKeys(m_database);
     if (!foreignKeys.exec(QStringLiteral("PRAGMA foreign_keys = ON"))) {
@@ -331,6 +331,56 @@ bool SqliteMarketDataStore::initializeSchema(QString* errorMessage) {
     }
     if (!migrationQuery.exec(QStringLiteral("PRAGMA user_version = 2"))) {
         setError(errorMessage, sqlError(migrationQuery));
+        m_database.rollback();
+        return false;
+    }
+    if (!m_database.commit()) {
+        setError(errorMessage, m_database.lastError().text());
+        m_database.rollback();
+        return false;
+    }
+
+    // Schema v3 adds local-only watchlists and deterministic alert state.
+    if (!m_database.transaction()) {
+        setError(errorMessage, m_database.lastError().text());
+        return false;
+    }
+    const QStringList watchlistStatements = {
+        QStringLiteral("CREATE TABLE IF NOT EXISTS watchlists ("
+                       "id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, "
+                       "created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS watchlist_items ("
+                       "watchlist_id TEXT NOT NULL, instrument_id TEXT NOT NULL, added_at TEXT NOT NULL, "
+                       "PRIMARY KEY(watchlist_id,instrument_id), "
+                       "FOREIGN KEY(watchlist_id) REFERENCES watchlists(id) ON DELETE CASCADE, "
+                       "FOREIGN KEY(instrument_id) REFERENCES instruments(instrument_id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_watchlist_items_instrument "
+                       "ON watchlist_items(instrument_id,watchlist_id)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS local_alert_rules ("
+                       "id TEXT PRIMARY KEY, instrument_id TEXT NOT NULL, provider_id TEXT NOT NULL, "
+                       "interval TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('crosses_above','crosses_below')), "
+                       "threshold REAL NOT NULL CHECK(threshold > 0), enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)), "
+                       "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
+                       "FOREIGN KEY(instrument_id) REFERENCES instruments(instrument_id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_local_alert_rules_lookup "
+                       "ON local_alert_rules(enabled,provider_id,instrument_id,interval)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS local_alert_events ("
+                       "rule_id TEXT NOT NULL, candle_timestamp_ms INTEGER NOT NULL, observed_close REAL NOT NULL, "
+                       "evaluated_at TEXT NOT NULL, PRIMARY KEY(rule_id,candle_timestamp_ms), "
+                       "FOREIGN KEY(rule_id) REFERENCES local_alert_rules(id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_local_alert_events_recent "
+                       "ON local_alert_events(candle_timestamp_ms DESC,rule_id)")
+    };
+    QSqlQuery watchlistMigration(m_database);
+    for (const QString& statement : watchlistStatements) {
+        if (!watchlistMigration.exec(statement)) {
+            setError(errorMessage, sqlError(watchlistMigration));
+            m_database.rollback();
+            return false;
+        }
+    }
+    if (!watchlistMigration.exec(QStringLiteral("PRAGMA user_version = 3"))) {
+        setError(errorMessage, sqlError(watchlistMigration));
         m_database.rollback();
         return false;
     }
