@@ -87,3 +87,12 @@
 - Implementation documentation: `docs/implementation/BATCH_4H_MARKET_INDICATORS_IMPLEMENTATION.md`.
 - Current state: implementation and tests authored; no build, CTest or CI has been run. Per maintainer policy, testing remains deferred until after Batch 6. Do not claim verified.
 - No implementation PR opened yet to avoid triggering CI before the agreed verification phase. No PR merged.
+
+
+## 22. Batch 4G static review and expanded Batch 4H parity target
+
+- Static review of Batch 4G source confirms independent Market/Economic chart date controls, fresh query specifications, ascending timestamp/period sort, market UTC half-open date boundaries, inclusive economic period boundaries, offset 0, 5,000-row cap, visible truncation/quality states, provenance and use of application query ports. No source-level blocker identified.
+- Batch 4G tests are authored but not executed; no build/CTest/GUI/X230 verification is claimed. Testing remains deferred until after Batch 6.
+- The existing Batch 4H SMA/EMA implementation is only an initial slice and is not Fincept parity. Revised target is at least 50 named selectable indicators, with grouped categories, multi-output indicator models, overlay and separate oscillator/volume panes, configurable parameters, explicit warm-up/missing-data semantics and deterministic tests.
+- Public Fincept FAQ advertises 50+ indicators; its public EquityTechnicalMath header exposes at least 20 named calculation families. See `docs/implementation/BATCH_4G_STATIC_VERIFICATION_AND_4H_FINCEPT_PARITY.md` for source evidence and proposed 4H-1 through 4H-5 sequence.
+- Preserve independent implementation and licensing boundaries; do not copy Fincept source, assets, branding or Enterprise-only materials.
