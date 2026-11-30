@@ -1,6 +1,7 @@
 #include "application/MarketMovingAverages.h"
 
 #include <QtTest>
+#include <limits>
 
 class MarketMovingAveragesTest final : public QObject {
     Q_OBJECT
