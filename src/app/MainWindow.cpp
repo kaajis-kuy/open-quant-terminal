@@ -383,6 +383,26 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     marketLayout->addWidget(m_marketSummary);
     m_marketChart = new oqt::app::ResearchChartWidget(marketPage);
     m_marketChart->setObjectName("marketChart");
+    auto* marketChartControls = new QHBoxLayout();
+    m_marketChartFromDate = new QDateEdit(QDate::currentDate().addYears(-1), marketPage);
+    m_marketChartFromDate->setObjectName("marketChartFromDate");
+    m_marketChartFromDate->setCalendarPopup(true);
+    m_marketChartToDate = new QDateEdit(QDate::currentDate(), marketPage);
+    m_marketChartToDate->setObjectName("marketChartToDate");
+    m_marketChartToDate->setCalendarPopup(true);
+    m_marketChartApply = new QPushButton(QStringLiteral("Apply chart range"), marketPage);
+    m_marketChartApply->setObjectName("marketChartApplyButton");
+    m_marketChartStatus = new QLabel(QStringLiteral("Chart range: last 1 year · up to 5,000 bars"), marketPage);
+    m_marketChartStatus->setObjectName("marketChartStatus");
+    marketChartControls->addWidget(new QLabel(QStringLiteral("From"), marketPage));
+    marketChartControls->addWidget(m_marketChartFromDate);
+    marketChartControls->addWidget(new QLabel(QStringLiteral("To"), marketPage));
+    marketChartControls->addWidget(m_marketChartToDate);
+    marketChartControls->addWidget(m_marketChartApply);
+    marketChartControls->addWidget(m_marketChartStatus, 1);
+    marketLayout->addLayout(marketChartControls);
+    QObject::connect(m_marketChartApply, &QPushButton::clicked, this,
+                     [this] { loadMarketChart(); });
     marketLayout->addWidget(m_marketChart);
     m_marketTable = makeTable(marketPage,
         {QStringLiteral("Timestamp (UTC)"), QStringLiteral("Open"), QStringLiteral("High"),
@@ -546,6 +566,26 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     economicLayout->addWidget(m_economicSummary);
     m_economicChart = new oqt::app::ResearchChartWidget(economicPage);
     m_economicChart->setObjectName("economicChart");
+    auto* economicChartControls = new QHBoxLayout();
+    m_economicChartFromDate = new QDateEdit(QDate::currentDate().addYears(-10), economicPage);
+    m_economicChartFromDate->setObjectName("economicChartFromDate");
+    m_economicChartFromDate->setCalendarPopup(true);
+    m_economicChartToDate = new QDateEdit(QDate::currentDate(), economicPage);
+    m_economicChartToDate->setObjectName("economicChartToDate");
+    m_economicChartToDate->setCalendarPopup(true);
+    m_economicChartApply = new QPushButton(QStringLiteral("Apply chart range"), economicPage);
+    m_economicChartApply->setObjectName("economicChartApplyButton");
+    m_economicChartStatus = new QLabel(QStringLiteral("Chart range: last 10 years · up to 5,000 observations"), economicPage);
+    m_economicChartStatus->setObjectName("economicChartStatus");
+    economicChartControls->addWidget(new QLabel(QStringLiteral("From"), economicPage));
+    economicChartControls->addWidget(m_economicChartFromDate);
+    economicChartControls->addWidget(new QLabel(QStringLiteral("To"), economicPage));
+    economicChartControls->addWidget(m_economicChartToDate);
+    economicChartControls->addWidget(m_economicChartApply);
+    economicChartControls->addWidget(m_economicChartStatus, 1);
+    economicLayout->addLayout(economicChartControls);
+    QObject::connect(m_economicChartApply, &QPushButton::clicked, this,
+                     [this] { loadEconomicChart(); });
     economicLayout->addWidget(m_economicChart);
     m_economicTable = makeTable(economicPage,
         {QStringLiteral("Series"), QStringLiteral("Period"), QStringLiteral("Value"),
@@ -1020,10 +1060,130 @@ void MainWindow::setProviderCatalogs(
 
 void MainWindow::loadMarketSeries() {
     loadMarketTablePage(0);
+    loadMarketChart();
 }
 
 void MainWindow::loadEconomicDataset() {
     loadEconomicTablePage(0);
+    loadEconomicChart();
+}
+
+void MainWindow::loadMarketChart() {
+    if (!m_marketQuery || !m_marketChart || !m_marketChartStatus) return;
+    const QDate fromDate = m_marketChartFromDate->date();
+    const QDate toDate = m_marketChartToDate->date();
+    if (!fromDate.isValid() || !toDate.isValid() || fromDate > toDate) {
+        m_marketChart->clearData();
+        m_marketChartStatus->setText(QStringLiteral("Invalid chart range: start date must not be after end date."));
+        return;
+    }
+
+    auto specification = m_marketFilterPanel->specification(5000, 0);
+    specification.domain = oqt::application::ExplorerDomain::Market;
+    specification.pageSize = 5000;
+    specification.offset = 0;
+    specification.sorting = {
+        {oqt::application::ExplorerField::Timestamp,
+         oqt::application::SortDirection::Ascending}
+    };
+    const QDateTime startUtc(fromDate, QTime(0, 0), Qt::UTC);
+    const QDateTime endExclusiveUtc(toDate.addDays(1), QTime(0, 0), Qt::UTC);
+    specification.filters.append({
+        oqt::application::ExplorerField::Timestamp,
+        oqt::application::FilterOperator::GreaterOrEqual,
+        startUtc.toString(Qt::ISODateWithMs)
+    });
+    specification.filters.append({
+        oqt::application::ExplorerField::Timestamp,
+        oqt::application::FilterOperator::LessThan,
+        endExclusiveUtc.toString(Qt::ISODateWithMs)
+    });
+
+    QString error;
+    const auto result = m_marketQuery->execute(
+        m_marketProvider->text(), m_marketInstrument->text(),
+        m_marketInterval->text(), specification, &error);
+    if (!result) {
+        m_marketChart->clearData();
+        m_marketChartStatus->setText(QStringLiteral("Chart unavailable: %1").arg(error));
+        return;
+    }
+
+    m_marketChart->setMarketBars(result->series.bars);
+    const auto& series = result->series;
+    const QString state = series.bars.isEmpty()
+        ? QStringLiteral("Empty")
+        : (result->hasMore || series.quality.isTruncated
+            ? QStringLiteral("Truncated")
+            : (series.quality.isPartial || series.quality.status == oqt::data::DataStatus::Partial
+                ? QStringLiteral("Partial") : QStringLiteral("OK")));
+    const QString first = series.bars.isEmpty() ? QStringLiteral("—")
+        : series.bars.first().timestamp.toUTC().toString(Qt::ISODate);
+    const QString last = series.bars.isEmpty() ? QStringLiteral("—")
+        : series.bars.last().timestamp.toUTC().toString(Qt::ISODate);
+    m_marketChartStatus->setText(
+        QStringLiteral("%1 · %2 bars · %3 → %4 · source: %5")
+            .arg(state).arg(series.bars.size()).arg(first, last,
+                series.provenance.sourceUrl.isEmpty()
+                    ? QStringLiteral("not declared") : series.provenance.sourceUrl));
+}
+
+void MainWindow::loadEconomicChart() {
+    if (!m_economicQuery || !m_economicChart || !m_economicChartStatus) return;
+    const QDate fromDate = m_economicChartFromDate->date();
+    const QDate toDate = m_economicChartToDate->date();
+    if (!fromDate.isValid() || !toDate.isValid() || fromDate > toDate) {
+        m_economicChart->clearData();
+        m_economicChartStatus->setText(QStringLiteral("Invalid chart range: start date must not be after end date."));
+        return;
+    }
+
+    auto specification = m_economicFilterPanel->specification(5000, 0);
+    specification.domain = oqt::application::ExplorerDomain::Economic;
+    specification.pageSize = 5000;
+    specification.offset = 0;
+    specification.sorting = {
+        {oqt::application::ExplorerField::Period,
+         oqt::application::SortDirection::Ascending}
+    };
+    specification.filters.append({
+        oqt::application::ExplorerField::Period,
+        oqt::application::FilterOperator::GreaterOrEqual,
+        fromDate.toString(Qt::ISODate)
+    });
+    specification.filters.append({
+        oqt::application::ExplorerField::Period,
+        oqt::application::FilterOperator::LessOrEqual,
+        toDate.toString(Qt::ISODate)
+    });
+
+    QString error;
+    const auto result = m_economicQuery->execute(
+        m_economicProvider->text(), m_economicDataset->text(),
+        specification, &error);
+    if (!result) {
+        m_economicChart->clearData();
+        m_economicChartStatus->setText(QStringLiteral("Chart unavailable: %1").arg(error));
+        return;
+    }
+
+    m_economicChart->setEconomicObservations(result->dataset.observations);
+    const auto& dataset = result->dataset;
+    const QString state = dataset.observations.isEmpty()
+        ? QStringLiteral("Empty")
+        : (result->hasMore || dataset.quality.isTruncated
+            ? QStringLiteral("Truncated")
+            : (dataset.quality.isPartial || dataset.quality.status == oqt::data::DataStatus::Partial
+                ? QStringLiteral("Partial") : QStringLiteral("OK")));
+    m_economicChartStatus->setText(
+        QStringLiteral("%1 · %2 observations · %3 → %4 · source: %5")
+            .arg(state).arg(dataset.observations.size())
+            .arg(dataset.observations.isEmpty() ? QStringLiteral("—")
+                 : dataset.observations.first().period.toString(Qt::ISODate))
+            .arg(dataset.observations.isEmpty() ? QStringLiteral("—")
+                 : dataset.observations.last().period.toString(Qt::ISODate))
+            .arg(dataset.provenance.sourceUrl.isEmpty()
+                ? QStringLiteral("not declared") : dataset.provenance.sourceUrl));
 }
 
 void MainWindow::loadMarketTablePage(qint64 offset) {
@@ -1061,7 +1221,6 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
     }
     if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(m_marketHasLoadedQuery);
     const auto& series = result->series;
-    m_marketChart->setMarketBars(series.bars);
     m_marketTable->setRowCount(static_cast<int>(series.bars.size()));
     for (qsizetype i = 0; i < series.bars.size(); ++i) {
         const auto& bar = series.bars.at(i);
@@ -1126,7 +1285,6 @@ void MainWindow::loadEconomicTablePage(qint64 offset) {
     }
     if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(m_economicHasLoadedQuery);
     const auto& dataset = result->dataset;
-    m_economicChart->setEconomicObservations(dataset.observations);
     m_economicTable->setRowCount(static_cast<int>(dataset.observations.size()));
     for (qsizetype i = 0; i < dataset.observations.size(); ++i) {
         const auto& observation = dataset.observations.at(i);
