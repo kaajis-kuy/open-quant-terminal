@@ -112,7 +112,8 @@ bool WatchlistWorkspace::evaluateSavedData(qsizetype* matchedEvents, QString* er
             if (offset == 0) break;
             offset = qMax<qint64>(0, offset - pageSize);
         }
-    }    if (error) error->clear();
+    }
+    if (error) error->clear();
     return true;
 }
 
