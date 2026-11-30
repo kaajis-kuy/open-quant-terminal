@@ -1,6 +1,7 @@
 #include "app/MainWindow.h"
 #include "app/ExplorerFilterPanel.h"
 #include "app/ResearchChartWidget.h"
+#include "app/TechnicalIndicatorPanel.h"
 #include "application/CatalogQueries.h"
 #include "application/DataExplorerQueries.h"
 #include "application/RefreshTaskController.h"
@@ -1190,6 +1191,55 @@ private slots:
         QCOMPARE(economicSpecifications.size(), 4);
         QCOMPARE(economicSpecifications.last().pageSize, qsizetype(5000));
         QCOMPARE(economicSpecifications.last().offset, qint64(0));
+    }
+
+    void indicatorCatalogDrivesMarketChartPanes() {
+        oqt::application::MarketExplorerQuery marketQuery(
+            [](const QString&, const QString&, const QString&,
+               const oqt::application::ExplorerQuerySpecification& specification,
+               QString*) {
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = QStringLiteral("fixture");
+                series.instrumentId = QStringLiteral("equity.fixture");
+                series.interval = QStringLiteral("1d");
+                for (int i = 0; i < 80; ++i) {
+                    oqt::data::CanonicalMarketBar bar;
+                    bar.timestamp = QDateTime::fromSecsSinceEpoch(1700000000 + i * 86400, QTimeZone::UTC);
+                    bar.open = bar.high = bar.low = bar.close = 100.0 + i * 0.5 + (i % 4) * 0.2;
+                    bar.volume = 1000.0 + i * 10.0;
+                    series.bars.append(bar);
+                }
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                        series, false, specification.offset, specification.pageSize});
+            });
+        oqt::application::EconomicDataExplorerQuery economicQuery(
+            [](const QString&, const QString&,
+               const oqt::application::ExplorerQuerySpecification& specification,
+               QString*) {
+                oqt::data::CanonicalDataset dataset;
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                        dataset, false, specification.offset, specification.pageSize});
+            });
+        MainWindow window(&marketQuery, &economicQuery);
+        auto* panel = window.findChild<oqt::app::TechnicalIndicatorPanel*>(
+            QStringLiteral("technicalIndicatorPanel"));
+        auto* chart = window.findChild<oqt::app::ResearchChartWidget*>(
+            QStringLiteral("marketChart"));
+        QVERIFY(panel && chart);
+        window.findChild<QPushButton*>(QStringLiteral("loadMarketSeriesButton"))->click();
+
+        auto* selector = panel->findChild<QComboBox*>(QStringLiteral("technicalIndicatorSelector"));
+        auto* add = panel->findChild<QPushButton*>(QStringLiteral("addTechnicalIndicatorButton"));
+        QVERIFY(selector && add);
+        selector->setCurrentIndex(selector->findData(QStringLiteral("rsi")));
+        add->click();
+        QCOMPARE(chart->indicatorPaneCount(), qsizetype(1));
+
+        selector->setCurrentIndex(selector->findData(QStringLiteral("macd")));
+        add->click();
+        QCOMPARE(chart->indicatorPaneCount(), qsizetype(2));
     }
 
     void window_starts_in_ready_state() {
