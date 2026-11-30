@@ -9,6 +9,8 @@
 #include "application/EconomicProviderCatalog.h"
 
 #include <QLabel>
+#include <QDateTime>
+#include <QTimeZone>
 #include <QCheckBox>
 #include <QSpinBox>
 #include <QComboBox>
