@@ -231,3 +231,11 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Exact-head Push CI run [#46377047119](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377047119) and PR CI run [#46377054078](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377054078) both SUCCESS.
 - Linux / Qt 6.8.3: Configure and Build succeeded; CTest 39/39 passed, 0 failed, on both workflows.
 - PR #33 remains Draft/Open/Unmerged pending explicit maintainer acceptance; no merge was performed.
+
+
+## Batch 4H progress — 2026-11-30
+
+- Batch 4H audit recommended a deterministic moving-average overlay foundation; maintainer approved SMA/EMA-only scope.
+- Implementation adds pure SMA/EMA calculations and configurable Market Explorer overlays over the bounded, ascending Market chart query.
+- Calculation regression tests and UI/widget tests are authored but not executed. Verification is intentionally deferred until after Batch 6; no passing build/test claim is made.
+- See `docs/implementation/BATCH_4H_MARKET_INDICATORS_IMPLEMENTATION.md` and `docs/implementation/SIX_BATCH_EXECUTION_PLAN.md` for scope and details.
