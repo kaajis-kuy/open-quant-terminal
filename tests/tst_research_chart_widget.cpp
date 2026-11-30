@@ -77,6 +77,20 @@ private slots:
         QCOMPARE(widget.dataPointCount(), qsizetype(0));
     }
 
+    void marketOverlaysAreStoredAndClearedWithChartData() {
+        oqt::app::ResearchChartWidget widget;
+        oqt::data::CanonicalMarketBar bar;
+        bar.timestamp = QDateTime::fromSecsSinceEpoch(1, QTimeZone::UTC);
+        bar.open = 1.0; bar.high = 2.0; bar.low = 0.5; bar.close = 1.5;
+        widget.setMarketBars({bar});
+        auto sma = oqt::application::MarketMovingAverages::sma({bar}, 1);
+        QVERIFY(sma);
+        widget.setMarketOverlays({*sma});
+        QCOMPARE(widget.overlayCount(), qsizetype(1));
+        widget.setEconomicObservations({});
+        QCOMPARE(widget.overlayCount(), qsizetype(0));
+    }
+
     void switchingChartModesReplacesPreviousData() {
         oqt::app::ResearchChartWidget widget;
         oqt::data::CanonicalMarketBar bar;
