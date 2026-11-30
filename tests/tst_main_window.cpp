@@ -1011,6 +1011,93 @@ private slots:
         QVERIFY(summary->text().contains(QStringLiteral("No macro events match")));
     }
 
+    void chartQueriesAreIndependentFromTablePaginationAndSorting() {
+        QVector<oqt::application::ExplorerQuerySpecification> marketSpecifications;
+        QVector<oqt::application::ExplorerQuerySpecification> economicSpecifications;
+        oqt::application::MarketExplorerQuery marketQuery(
+            [&marketSpecifications](const QString&, const QString&, const QString&,
+                                    const oqt::application::ExplorerQuerySpecification& specification,
+                                    QString*) {
+                marketSpecifications.append(specification);
+                oqt::data::CanonicalMarketSeries series;
+                series.providerId = QStringLiteral("fixture");
+                series.instrumentId = QStringLiteral("equity.fixture");
+                series.interval = QStringLiteral("1d");
+                oqt::data::CanonicalMarketBar bar;
+                bar.timestamp = QDateTime(QDate(2026, 11, 30), QTime(0, 0), Qt::UTC);
+                bar.open = 10.0;
+                bar.high = 12.0;
+                bar.low = 9.0;
+                bar.close = 11.0;
+                series.bars.append(bar);
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalMarketSeries>{
+                        series, true, specification.offset, specification.pageSize});
+            });
+        oqt::application::EconomicDataExplorerQuery economicQuery(
+            [&economicSpecifications](const QString&, const QString&,
+                                      const oqt::application::ExplorerQuerySpecification& specification,
+                                      QString*) {
+                economicSpecifications.append(specification);
+                oqt::data::CanonicalDataset dataset;
+                dataset.providerId = QStringLiteral("fixture");
+                dataset.datasetId = QStringLiteral("fixture.dataset");
+                oqt::data::CanonicalObservation observation;
+                observation.seriesId = QStringLiteral("GDP");
+                observation.period = QDate(2026, 10, 1);
+                observation.value = 100.0;
+                dataset.observations.append(observation);
+                return std::optional<oqt::application::QueryPage<oqt::data::CanonicalDataset>>(
+                    oqt::application::QueryPage<oqt::data::CanonicalDataset>{
+                        dataset, true, specification.offset, specification.pageSize});
+            });
+
+        MainWindow window(&marketQuery, &economicQuery);
+        QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("marketChartFromDate")));
+        QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("marketChartToDate")));
+        QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("economicChartFromDate")));
+        QVERIFY(window.findChild<QDateEdit*>(QStringLiteral("economicChartToDate")));
+
+        window.findChild<QPushButton*>(QStringLiteral("loadMarketSeriesButton"))->click();
+        QCOMPARE(marketSpecifications.size(), 2);
+        QCOMPARE(marketSpecifications.at(0).pageSize, qsizetype(200));
+        QCOMPARE(marketSpecifications.at(1).pageSize, qsizetype(5000));
+        QCOMPARE(marketSpecifications.at(1).offset, qint64(0));
+        QCOMPARE(marketSpecifications.at(1).sorting.size(), 1);
+        QCOMPARE(marketSpecifications.at(1).sorting.first().field,
+                 oqt::application::ExplorerField::Timestamp);
+        QCOMPARE(marketSpecifications.at(1).sorting.first().direction,
+                 oqt::application::SortDirection::Ascending);
+        QVERIFY(marketSpecifications.at(1).filters.size() >= 2);
+
+        window.findChild<QPushButton*>(QStringLiteral("marketTableNextButton"))->click();
+        QCOMPARE(marketSpecifications.size(), 3);
+        QCOMPARE(marketSpecifications.last().offset, qint64(200));
+        window.findChild<QPushButton*>(QStringLiteral("marketChartApplyButton"))->click();
+        QCOMPARE(marketSpecifications.size(), 4);
+        QCOMPARE(marketSpecifications.last().pageSize, qsizetype(5000));
+        QCOMPARE(marketSpecifications.last().offset, qint64(0));
+
+        window.findChild<QPushButton*>(QStringLiteral("loadEconomicDatasetButton"))->click();
+        QCOMPARE(economicSpecifications.size(), 2);
+        QCOMPARE(economicSpecifications.at(0).pageSize, qsizetype(200));
+        QCOMPARE(economicSpecifications.at(1).pageSize, qsizetype(5000));
+        QCOMPARE(economicSpecifications.at(1).sorting.size(), 1);
+        QCOMPARE(economicSpecifications.at(1).sorting.first().field,
+                 oqt::application::ExplorerField::Period);
+        QCOMPARE(economicSpecifications.at(1).sorting.first().direction,
+                 oqt::application::SortDirection::Ascending);
+        QVERIFY(economicSpecifications.at(1).filters.size() >= 2);
+
+        window.findChild<QPushButton*>(QStringLiteral("economicTableNextButton"))->click();
+        QCOMPARE(economicSpecifications.size(), 3);
+        QCOMPARE(economicSpecifications.last().offset, qint64(200));
+        window.findChild<QPushButton*>(QStringLiteral("economicChartApplyButton"))->click();
+        QCOMPARE(economicSpecifications.size(), 4);
+        QCOMPARE(economicSpecifications.last().pageSize, qsizetype(5000));
+        QCOMPARE(economicSpecifications.last().offset, qint64(0));
+    }
+
     void window_starts_in_ready_state() {
         MainWindow window;
 
