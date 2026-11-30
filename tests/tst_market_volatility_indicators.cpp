@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <utility>
 #include "application/MarketVolatilityIndicators.h"
 #include "application/MarketTechnicalIndicators.h"
 
