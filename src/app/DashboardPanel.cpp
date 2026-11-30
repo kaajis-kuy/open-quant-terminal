@@ -139,6 +139,15 @@ void DashboardPanel::buildUi() {
             setTileVisible(id, checked);
         });
     }
+    tilesMenu->addSeparator();
+    auto* earlierMenu = tilesMenu->addMenu(QStringLiteral("Move panel earlier"));
+    auto* laterMenu = tilesMenu->addMenu(QStringLiteral("Move panel later"));
+    for (int i = 0; i < ids.size(); ++i) {
+        auto* earlier = earlierMenu->addAction(labels.at(i));
+        auto* later = laterMenu->addAction(labels.at(i));
+        connect(earlier, &QAction::triggered, this, [this, id = ids.at(i)] { moveTile(id, -1); });
+        connect(later, &QAction::triggered, this, [this, id = ids.at(i)] { moveTile(id, 1); });
+    }
     tilesButton->setMenu(tilesMenu);
     toolbar->addWidget(tilesButton);
 
@@ -203,12 +212,8 @@ void DashboardPanel::buildUi() {
         QStringLiteral("dashboardAlertTable"));
     body->addWidget(m_alertTable, 1);
 
-    m_grid->addWidget(m_marketTile, 0, 0, 1, 6);
-    m_grid->addWidget(m_chartTile, 0, 6, 1, 6);
-    m_grid->addWidget(m_watchlistTile, 1, 0, 1, 6);
-    m_grid->addWidget(m_alertTile, 1, 6, 1, 6);
     m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnStretch(6, 1);
+    m_grid->setColumnStretch(1, 1);
     applyTileVisibility();
 }
 
@@ -226,16 +231,46 @@ void DashboardPanel::setTileVisible(const QString& id, bool visible) {
     if (visible && !visibleIds.contains(id)) visibleIds.append(id);
     if (!visible) visibleIds.removeAll(id);
     QSettings().setValue(QStringLiteral("dashboard/visibleTiles"), visibleIds);
+    applyTileVisibility();
+}
+
+void DashboardPanel::moveTile(const QString& id, int direction) {
+    QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder"),
+        QStringList{QStringLiteral("market"), QStringLiteral("chart"),
+                    QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+    const int index = order.indexOf(id);
+    const int target = index + direction;
+    if (index < 0 || target < 0 || target >= order.size()) return;
+    order.swapItemsAt(index, target);
+    QSettings().setValue(QStringLiteral("dashboard/tileOrder"), order);
+    applyTileVisibility();
 }
 
 void DashboardPanel::applyTileVisibility() {
     const QStringList visible = QSettings().value(QStringLiteral("dashboard/visibleTiles"),
         QStringList{QStringLiteral("market"), QStringLiteral("chart"),
                     QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
-    m_marketTile->setVisible(visible.contains(QStringLiteral("market")));
-    m_chartTile->setVisible(visible.contains(QStringLiteral("chart")));
-    m_watchlistTile->setVisible(visible.contains(QStringLiteral("watchlists")));
-    m_alertTile->setVisible(visible.contains(QStringLiteral("alerts")));
+    const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
+                               QStringLiteral("watchlists"), QStringLiteral("alerts")};
+    const QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
+    const QMap<QString, QFrame*> tiles{
+        {QStringLiteral("market"), m_marketTile},
+        {QStringLiteral("chart"), m_chartTile},
+        {QStringLiteral("watchlists"), m_watchlistTile},
+        {QStringLiteral("alerts"), m_alertTile}
+    };
+    for (auto* tile : tiles) {
+        m_grid->removeWidget(tile);
+        tile->hide();
+    }
+    int position = 0;
+    for (const auto& id : order) {
+        if (!tiles.contains(id) || !visible.contains(id)) continue;
+        auto* tile = tiles.value(id);
+        m_grid->addWidget(tile, position / 2, position % 2);
+        tile->show();
+        ++position;
+    }
 }
 
 void DashboardPanel::refresh() {
