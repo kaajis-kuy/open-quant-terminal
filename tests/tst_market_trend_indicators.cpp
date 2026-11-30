@@ -38,14 +38,16 @@ private:
     }
 
 private slots:
-    void registryExposesInitialMovingAverageFamily() {
+    void registryExposesCurrentSevenIndicatorFamily() {
         const auto definitions = TechnicalIndicatorRegistry::definitions();
-        QCOMPARE(definitions.size(), 5);
+        QCOMPARE(definitions.size(), 7);
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("sma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("ema")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("wma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("hma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("vwma")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("rsi")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("macd")));
     }
 
     void wmaUsesLinearWeightsAndWarmup() {
