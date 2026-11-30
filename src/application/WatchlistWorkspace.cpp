@@ -3,6 +3,8 @@
 #include "core/storage/SqliteMarketDataStore.h"
 #include "core/storage/SqliteWatchlistStore.h"
 
+#include <algorithm>
+
 namespace oqt::application {
 
 WatchlistWorkspace::WatchlistWorkspace(oqt::storage::SqliteWatchlistStore& watchlists,
@@ -34,6 +36,24 @@ bool WatchlistWorkspace::removeInstrument(const QString& watchlistId, const QStr
     return m_watchlists.removeInstrument(watchlistId, instrumentId, error);
 }
 bool WatchlistWorkspace::saveAlertRule(const oqt::data::LocalAlertRule& rule, QString* error) {
+    const auto validationErrors = rule.validate();
+    if (!validationErrors.isEmpty()) {
+        if (error) *error = validationErrors.join(QStringLiteral("; "));
+        return false;
+    }
+    auto catalog = m_marketData.loadInstrumentCatalog(rule.instrumentId, 500, 0, error);
+    if (!catalog) return false;
+    const bool hasPersistedSeries = std::any_of(
+        catalog->entries.cbegin(), catalog->entries.cend(),
+        [&rule](const oqt::data::MarketInstrumentCatalogEntry& entry) {
+            return entry.providerId == rule.providerId
+                && entry.instrumentId == rule.instrumentId
+                && entry.interval == rule.interval;
+        });
+    if (!hasPersistedSeries) {
+        if (error) *error = QStringLiteral("Alert rule must reference an existing persisted Market series");
+        return false;
+    }
     return m_watchlists.saveAlertRule(rule, error);
 }
 bool WatchlistWorkspace::setAlertRuleEnabled(const QString& id, bool enabled, QString* error) {
