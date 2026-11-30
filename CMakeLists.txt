@@ -31,6 +31,7 @@ add_executable(open-quant-terminal
     src/application/ExplorerCsvExporter.h
     src/application/CatalogQueries.h
     src/application/MarketOverviewQuery.h
+    src/application/MarketMovingAverages.h
     src/application/WatchlistWorkspace.cpp
     src/application/WatchlistWorkspace.h
     src/application/InstrumentRepository.h
@@ -130,6 +131,7 @@ if(OQT_BUILD_TESTS)
         src/app/MainWindow.h
         src/app/ResearchChartWidget.h
         src/application/DataExplorerQueries.h
+        src/application/MarketMovingAverages.h
         src/application/MacroCalendarQuery.h
         src/core/data/MacroEvent.h
         src/application/CatalogQueries.h
@@ -1081,6 +1083,16 @@ if(OQT_BUILD_TESTS)
     target_link_libraries(tst_macro_calendar_query PRIVATE Qt6::Test Qt6::Core)
     target_include_directories(tst_macro_calendar_query PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     add_test(NAME tst_macro_calendar_query COMMAND tst_macro_calendar_query)
+
+    add_executable(tst_market_moving_averages
+        tests/tst_market_moving_averages.cpp
+        src/application/MarketMovingAverages.h
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_market_moving_averages PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_market_moving_averages PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_market_moving_averages COMMAND tst_market_moving_averages)
 
     set_tests_properties(tst_main_window PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
