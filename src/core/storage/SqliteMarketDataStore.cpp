@@ -365,8 +365,11 @@ bool SqliteMarketDataStore::initializeSchema(QString* errorMessage) {
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_local_alert_rules_lookup "
                        "ON local_alert_rules(enabled,provider_id,instrument_id,interval)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS local_alert_events ("
-                       "rule_id TEXT NOT NULL, candle_timestamp_ms INTEGER NOT NULL, observed_close REAL NOT NULL, "
-                       "evaluated_at TEXT NOT NULL, PRIMARY KEY(rule_id,candle_timestamp_ms), "
+                       "rule_id TEXT NOT NULL, instrument_id TEXT NOT NULL, "
+                       "direction TEXT NOT NULL CHECK(direction IN ('crosses_above','crosses_below')), "
+                       "threshold REAL NOT NULL CHECK(threshold > 0), candle_timestamp_ms INTEGER NOT NULL, "
+                       "observed_close REAL NOT NULL, evaluated_at TEXT NOT NULL, "
+                       "PRIMARY KEY(rule_id,candle_timestamp_ms), "
                        "FOREIGN KEY(rule_id) REFERENCES local_alert_rules(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_local_alert_events_recent "
                        "ON local_alert_events(candle_timestamp_ms DESC,rule_id)")
