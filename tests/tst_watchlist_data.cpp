@@ -30,6 +30,9 @@ private slots:
         QVERIFY(!rule.validate().isEmpty());
         rule.threshold = 0.0;
         QVERIFY(!rule.validate().isEmpty());
+        rule.threshold = 10.0;
+        rule.direction = static_cast<oqt::data::AlertDirection>(99);
+        QVERIFY(!rule.validate().isEmpty());
     }
 
     void evaluatesCrossAboveAndCrossBelowDeterministically() {
