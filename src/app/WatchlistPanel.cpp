@@ -276,8 +276,11 @@ void WatchlistPanel::reloadEvents() {
     QString error;
     const auto events = m_workspace->loadAlertEvents(200, &error);
     for (const auto& event : events) {
-        m_events->addItem(QStringLiteral("%1 | close %2 | candle %3")
-            .arg(event.ruleId, QString::number(event.observedClose, 'g', 12),
+        const QString direction = event.direction == oqt::data::AlertDirection::CrossesAbove
+            ? QStringLiteral("crosses above") : QStringLiteral("crosses below");
+        m_events->addItem(QStringLiteral("%1 | %2 %3 %4 | close %5 | candle %6")
+            .arg(event.instrumentId, direction, QString::number(event.threshold, 'g', 12),
+                 event.ruleId, QString::number(event.observedClose, 'g', 12),
                  event.candleTimestampUtc.toString(Qt::ISODate)));
     }
     if (!error.isEmpty()) showResult(error, false);
