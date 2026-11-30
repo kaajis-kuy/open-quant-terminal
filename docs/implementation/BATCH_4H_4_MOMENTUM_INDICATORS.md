@@ -37,3 +37,12 @@ This slice adds the first momentum indicator calculation services behind the gen
 ## Next
 
 Add registry-driven catalog selection and parameter editing, connect existing trend and momentum calculation services to Market Explorer, then implement independent oscillator pane layout/scale and multi-style rendering.
+
+## Automatic CI observation and correction
+
+- Automatic push workflow #914 completed Configure and Build successfully, then CTest reported 42/43 passing.
+- The sole failure was the older trend-registry test still asserting a count of 5 after RSI and MACD were registered. The new RSI/MACD calculation test passed.
+- Corrected `tst_market_trend_indicators` to expect seven definitions and explicitly assert RSI/MACD registry membership.
+- Fix commit: `754a78206feb0109c82598c5c72d4c142c24eb1e`.
+- Follow-up automatic workflow #915 is queued at the time of this update. No result is claimed yet.
+- These Actions runs were automatically triggered by pushes; no manual X230 test or deliberate test run was initiated.
