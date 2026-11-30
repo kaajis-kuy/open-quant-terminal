@@ -373,6 +373,7 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     QObject::connect(m_marketFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
         m_marketTableOffset = 0;
         loadMarketTablePage(0);
+        loadMarketChart();
     });
     m_marketSummary = new QLabel(
         m_marketQuery ? QStringLiteral("Enter the provider, instrument ID and interval for a stored series.")
@@ -556,6 +557,7 @@ MainWindow::MainWindow(oqt::application::MarketExplorerQuery* marketQuery,
     QObject::connect(m_economicFilterPanel->applyButton(), &QPushButton::clicked, this, [this] {
         m_economicTableOffset = 0;
         loadEconomicTablePage(0);
+        loadEconomicChart();
     });
     m_economicSummary = new QLabel(
         m_economicQuery ? QStringLiteral("Enter the provider and dataset ID for a stored economic dataset.")
