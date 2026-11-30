@@ -276,13 +276,22 @@ QVector<oqt::data::LocalAlertEvent> SqliteWatchlistStore::loadAlertEvents(qsizet
     if (!isOpen()) { setError(errorMessage, QStringLiteral("database is not open")); return result; }
     if (limit <= 0 || limit > 1000) { setError(errorMessage, QStringLiteral("alert event limit must be 1..1000")); return result; }
     QSqlQuery query(m_database);
-    query.prepare(QStringLiteral("SELECT rule_id,candle_timestamp_ms,observed_close,evaluated_at FROM local_alert_events ORDER BY candle_timestamp_ms DESC,rule_id LIMIT ?"));
+    query.prepare(QStringLiteral("SELECT e.rule_id,e.candle_timestamp_ms,e.observed_close,e.evaluated_at,r.instrument_id,r.direction,r.threshold FROM local_alert_events e JOIN local_alert_rules r ON r.id=e.rule_id ORDER BY e.candle_timestamp_ms DESC,e.rule_id LIMIT ?"));
     query.addBindValue(limit);
     if (!query.exec()) { setError(errorMessage, queryError(query)); return {}; }
     while (query.next()) {
-        result.append({query.value(0).toString(),
-            QDateTime::fromMSecsSinceEpoch(query.value(1).toLongLong(), Qt::UTC),
-            query.value(2).toDouble(), parseTimestamp(query.value(3))});
+        oqt::data::LocalAlertEvent event;
+        event.ruleId = query.value(0).toString();
+        event.candleTimestampUtc = QDateTime::fromMSecsSinceEpoch(query.value(1).toLongLong(), Qt::UTC);
+        event.observedClose = query.value(2).toDouble();
+        event.evaluatedAtUtc = parseTimestamp(query.value(3));
+        event.instrumentId = query.value(4).toString();
+        if (!parseDirection(query.value(5).toString(), &event.direction)) {
+            setError(errorMessage, QStringLiteral("stored alert event has an unknown direction"));
+            return {};
+        }
+        event.threshold = query.value(6).toDouble();
+        result.append(std::move(event));
     }
     if (errorMessage) errorMessage->clear();
     return result;
