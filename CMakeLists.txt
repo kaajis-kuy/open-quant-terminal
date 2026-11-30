@@ -47,6 +47,10 @@ add_executable(open-quant-terminal
     src/core/data/CanonicalInstrument.h
     src/core/data/MarketData.cpp
     src/core/data/MarketData.h
+    src/core/data/WatchlistData.cpp
+    src/core/data/WatchlistData.h
+    src/core/storage/SqliteWatchlistStore.cpp
+    src/core/storage/SqliteWatchlistStore.h
     src/core/storage/SqliteMarketDataStore.cpp
     src/core/storage/ExplorerSqlQueryBuilder.cpp
     src/core/storage/ExplorerSqlQueryBuilder.h
@@ -247,6 +251,38 @@ if(OQT_BUILD_TESTS)
     )
 
     add_test(NAME tst_sqlite_market_data_store COMMAND tst_sqlite_market_data_store)
+
+    add_executable(tst_watchlist_data
+        tests/tst_watchlist_data.cpp
+        src/core/data/WatchlistData.cpp
+        src/core/data/WatchlistData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_watchlist_data PRIVATE Qt6::Test Qt6::Core)
+    target_include_directories(tst_watchlist_data PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_watchlist_data COMMAND tst_watchlist_data)
+
+    add_executable(tst_sqlite_watchlist_store
+        tests/tst_sqlite_watchlist_store.cpp
+        src/core/storage/SqliteWatchlistStore.cpp
+        src/core/storage/SqliteWatchlistStore.h
+        src/core/storage/SqliteMarketDataStore.cpp
+        src/core/storage/SqliteMarketDataStore.h
+        src/core/storage/ExplorerSqlQueryBuilder.cpp
+        src/core/storage/ExplorerSqlQueryBuilder.h
+        src/core/data/WatchlistData.cpp
+        src/core/data/WatchlistData.h
+        src/core/data/MarketData.cpp
+        src/core/data/MarketData.h
+        src/core/data/CanonicalData.cpp
+        src/core/data/CanonicalData.h
+    )
+    target_link_libraries(tst_sqlite_watchlist_store PRIVATE Qt6::Test Qt6::Core Qt6::Sql)
+    target_include_directories(tst_sqlite_watchlist_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    add_test(NAME tst_sqlite_watchlist_store COMMAND tst_sqlite_watchlist_store)
 
     add_executable(tst_market_data_ingestion_service
         tests/tst_market_data_ingestion_service.cpp
