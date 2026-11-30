@@ -125,3 +125,12 @@ Add local, persisted watchlists and deterministic local price alerts to the exis
 - Audit final PR diff for scope and migration safety.
 - Keep any 4C PR Draft/Open/Unmerged unless the maintainer separately authorizes otherwise.
 - X230 integrated performance profiling remains deferred until after Batch 6 / release-candidate stage.
+
+
+## 9. Implementation progress (2026-11-30)
+
+- Added `WatchlistData` domain models and deterministic threshold-crossing evaluator. Cross-above means previous close <= threshold and current close > threshold; cross-below means previous close >= threshold and current close < threshold. Candle order is normalized by UTC timestamp; invalid closes/timestamps are ignored by evaluator.
+- Added forward-only Market SQLite schema v3 tables: `watchlists`, `watchlist_items`, `local_alert_rules`, and `local_alert_events`. Foreign keys cascade local dependent rows; unique membership and `(rule_id,candle_timestamp_ms)` event keys make writes idempotent.
+- Added `SqliteWatchlistStore` and application `WatchlistWorkspace`; explicit evaluation consumes persisted series in 5,000-bar pages, oldest-to-newest, and only inserts local events. No provider, refresh, timer, polling or external notification path is called.
+- Added `WatchlistPanel` UI and Main shell tab for watchlist CRUD, canonical membership, local threshold rules, explicit saved-data evaluation and event history.
+- Added test targets for domain rules, SQLite persistence/migration, application evaluation and composition-root integration. CI is pending; do not treat the implementation as accepted until full CI and diff audit pass.
