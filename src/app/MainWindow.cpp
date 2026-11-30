@@ -1175,6 +1175,7 @@ void MainWindow::loadMarketChart() {
     const auto indicatorResults = oqt::application::MarketTechnicalIndicators::calculateMany(
         result->series.bars, indicatorConfigs);
     QVector<oqt::application::IndicatorOutputSeries> priceSeries;
+    QVector<oqt::application::IndicatorOutputSeries> volumeSeries;
     QVector<oqt::application::ChartPane> indicatorPanes;
     QStringList overlayNames;
     QStringList indicatorWarnings;
@@ -1196,6 +1197,11 @@ void MainWindow::loadMarketChart() {
                 priceSeries.append(output);
                 overlayNames.append(output.label);
             }
+        } else if (definition->defaultPane == oqt::application::IndicatorPaneKind::Volume) {
+            for (const auto& output : indicatorResult.outputs) {
+                volumeSeries.append(output);
+                overlayNames.append(output.label);
+            }
         } else {
             oqt::application::ChartPane pane;
             pane.id = indicatorResult.instanceId;
@@ -1210,6 +1216,7 @@ void MainWindow::loadMarketChart() {
         }
     }
     if (!m_marketChart->setPricePaneSeries(priceSeries) ||
+        !m_marketChart->setVolumePaneSeries(volumeSeries) ||
         !m_marketChart->setIndicatorPanes(indicatorPanes)) {
         m_marketChart->clearData();
         m_marketChartStatus->setText(QStringLiteral("Indicator chart data rejected: timestamp alignment or pane contract invalid."));
