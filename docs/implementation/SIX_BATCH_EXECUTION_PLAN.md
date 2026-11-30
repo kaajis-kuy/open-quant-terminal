@@ -107,3 +107,14 @@
 - Detailed record: `docs/implementation/BATCH_4H_2_GENERIC_INDICATOR_CONTRACTS.md`.
 - Workflow #881 was an automatic push-triggered run on earlier documentation commit `1433f9b`; it passed Configure, Build and CTest, but does not verify this 4H-2 code. Do not describe this slice as runtime-verified. Full verification remains deferred until after Batch 6.
 - Next slice: build the indicator registry and implement WMA/HMA/VWMA with known-answer fixtures, then expand multi-output momentum calculations and pane rendering. Keep the 50-indicator parity goal as an explicit checklist; do not claim feature parity until implementation and verification are complete.
+
+## 24. Batch 4H-3 — initial trend indicator registry and formulas
+
+- Registry definitions now cover SMA, EMA, WMA, HMA and VWMA, each with stable ID, category, default pane/scale, formula version, period default, validation bounds and output descriptor.
+- Generic calculation service returns timestamp-aligned IndicatorResult/IndicatorOutputSeries; SMA/EMA adapt existing calculations, while WMA/HMA/VWMA are independently implemented.
+- Formula contracts: WMA linearly weights newest samples highest; HMA uses nested WMA with floor(n/2) and floor(sqrt(n)); VWMA uses close-volume weighted sums and resets warm-up across missing, non-finite or negative volume. No zero-fill/forward-fill.
+- Effective parameters including defaults are recorded in the result snapshot. Invalid parameters and non-chronological timestamps return explicit statuses.
+- Added `tst_market_trend_indicators` with known-answer fixtures and registered it in CMake. Not intentionally executed as part of this implementation slice.
+- Added master public Fincept parity inventory: `docs/implementation/FINCEPT_OPEN_SOURCE_FEATURE_PARITY_MATRIX.md`. This tracks the broader terminal surface separately from the 50-indicator count and distinguishes public open-build capabilities from private Enterprise features.
+- Five named indicators are now in the registry/calculation layer. UI selection and WMA/HMA/VWMA chart integration remain outstanding; this is not parity completion.
+- Next: catalog UI and parameter editing; then RSI/MACD and multi-output oscillator panes. Continue auditing the broader terminal feature matrix in parallel.
