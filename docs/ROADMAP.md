@@ -231,3 +231,13 @@ Feature parity is assessed by demonstrated user workflows and acceptance criteri
 - Exact-head Push CI run [#46377047119](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377047119) and PR CI run [#46377054078](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46377054078) both SUCCESS.
 - Linux / Qt 6.8.3: Configure and Build succeeded; CTest 39/39 passed, 0 failed, on both workflows.
 - PR #33 remains Draft/Open/Unmerged pending explicit maintainer acceptance; no merge was performed.
+
+
+## Batch 4F acceptance and Batch 4G audit — 2026-11-30
+
+- The maintainer explicitly accepted Batch 4F — Market Overview & Pulse on 2026-11-30 after exact documentation-head Push CI #46378511558 and PR CI #46378515346 both passed Configure, Build and CTest 39/39 (0 failures).
+- Implementation PR #33 remains Draft/Open/Unmerged; acceptance does not authorize merging.
+- Next R2 slice is Batch 4G — Research Chart Controls. Audit document: [BATCH_4G_RESEARCH_CHART_CONTROLS_AUDIT.md](implementation/BATCH_4G_RESEARCH_CHART_CONTROLS_AUDIT.md), audit PR #34.
+- Batch 4G audit identifies chart/table page coupling, missing time-range controls and readable x-axis ticks, and missing explicit viewport/axis controls. Existing parameterized date filters and bounded reads (max 5,000) provide reusable foundations.
+- Audit recommendation: shared range contract, practical presets/custom range, chart reads independent of 200-row table paging, explicit truncation, readable time axis and robust auto-fit Y axis. Keep Qt painter; no new dependency.
+- Batch 4G is audit-only and awaits explicit maintainer approval. No implementation changes are authorized yet. PR #34 remains Draft/Open/Unmerged.
