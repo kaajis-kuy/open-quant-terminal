@@ -29,7 +29,8 @@ int main(int argc, char* argv[]) {
         tabs->insertTab(0, new oqt::app::DashboardPanel(
             composition.marketInstrumentCatalogQuery(),
             composition.marketExplorerQuery(),
-            composition.watchlistWorkspace(), tabs),
+            composition.watchlistWorkspace(),
+            composition.marketOverviewQuery(), tabs),
             QStringLiteral("Dashboard"));
         tabs->addTab(new oqt::app::WatchlistPanel(composition.watchlistWorkspace(), tabs),
                      QStringLiteral("Watchlists & Alerts"));

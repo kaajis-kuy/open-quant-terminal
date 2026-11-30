@@ -32,6 +32,7 @@ void AppCompositionRoot::reset() {
     m_providerCatalog = {};
     m_economicProviderCatalog = {};
     m_marketInstrumentCatalogQuery.reset();
+    m_marketOverviewQuery.reset();
     m_economicDatasetCatalogQuery.reset();
     m_macroCalendarQuery.reset();
     m_watchlistWorkspace.reset();
@@ -170,6 +171,16 @@ bool AppCompositionRoot::initialize(const AppCompositionConfig& config,
                 [store = m_marketStore.get()](const QString& search, qsizetype pageSize,
                                               qint64 offset, QString* error) {
                     return store->loadInstrumentCatalog(search, pageSize, offset, error);
+                });
+            m_marketOverviewQuery = std::make_unique<application::MarketOverviewQuery>(
+                [store = m_marketStore.get()](
+                    const oqt::data::MarketInstrumentCatalogEntry& entry, QString* error)
+                    -> std::optional<oqt::data::CanonicalMarketSeries> {
+                    const qint64 offset = qMax<qint64>(0, entry.candleCount - 2);
+                    auto page = store->loadSeriesPage(entry.providerId, entry.instrumentId,
+                                                       entry.interval, 2, offset, error);
+                    if (!page) return std::nullopt;
+                    return std::move(page->series);
                 });
             m_marketStatus.available = true;
         } else {
@@ -405,6 +416,9 @@ application::EconomicDataExplorerQuery* AppCompositionRoot::economicDataExplorer
 }
 application::MarketInstrumentCatalogQuery* AppCompositionRoot::marketInstrumentCatalogQuery() {
     return m_marketInstrumentCatalogQuery.get();
+}
+application::MarketOverviewQuery* AppCompositionRoot::marketOverviewQuery() {
+    return m_marketOverviewQuery.get();
 }
 application::EconomicDatasetCatalogQuery* AppCompositionRoot::economicDatasetCatalogQuery() {
     return m_economicDatasetCatalogQuery.get();

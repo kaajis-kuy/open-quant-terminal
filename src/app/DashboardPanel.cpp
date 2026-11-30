@@ -85,13 +85,27 @@ DashboardPanel::DashboardPanel(
     oqt::application::MarketInstrumentCatalogQuery* marketCatalog,
     oqt::application::MarketExplorerQuery* marketQuery,
     oqt::application::WatchlistWorkspace* watchlists,
+    oqt::application::MarketOverviewQuery* marketOverview,
     QWidget* parent)
     : QWidget(parent),
       m_marketCatalog(marketCatalog),
       m_marketQuery(marketQuery),
-      m_watchlists(watchlists) {
+      m_watchlists(watchlists),
+      m_marketOverview(marketOverview) {
     setObjectName(QStringLiteral("dashboardPanel"));
-    const QByteArray savedState = QSettings().value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
+    QSettings settings;
+    const QStringList legacyIds{QStringLiteral("market"), QStringLiteral("chart"),
+                                QStringLiteral("watchlists"), QStringLiteral("alerts")};
+    if (settings.value(QStringLiteral("dashboard/layoutVersion"), 1).toInt() < 2) {
+        QStringList visible = settings.value(QStringLiteral("dashboard/visibleTiles"), legacyIds).toStringList();
+        if (!visible.contains(QStringLiteral("overview"))) visible.append(QStringLiteral("overview"));
+        settings.setValue(QStringLiteral("dashboard/visibleTiles"), visible);
+        QStringList order = settings.value(QStringLiteral("dashboard/tileOrder"), legacyIds).toStringList();
+        if (!order.contains(QStringLiteral("overview"))) order.append(QStringLiteral("overview"));
+        settings.setValue(QStringLiteral("dashboard/tileOrder"), order);
+        settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
+    }
+    const QByteArray savedState = settings.value(QStringLiteral("dashboard/dockState/v1")).toByteArray();
     buildUi();
     bool restored = false;
     if (!savedState.isEmpty()) {
@@ -102,7 +116,7 @@ DashboardPanel::DashboardPanel(
             // restoreState also restores dock visibility. The explicit
             // visibility preference remains authoritative across restarts.
             const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
-                                       QStringLiteral("watchlists"), QStringLiteral("alerts")};
+                                       QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")};
             const QStringList visible = QSettings().value(
                 QStringLiteral("dashboard/visibleTiles"), defaults).toStringList();
             m_applyingLayout = true;
@@ -155,9 +169,9 @@ void DashboardPanel::buildUi() {
     tilesButton->setObjectName(QStringLiteral("dashboardPanelsButton"));
     auto* tilesMenu = new QMenu(tilesButton);
     const QStringList ids{QStringLiteral("market"), QStringLiteral("chart"),
-                          QStringLiteral("watchlists"), QStringLiteral("alerts")};
+                          QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")};
     const QStringList labels{QStringLiteral("Market Catalog"), QStringLiteral("Market Chart"),
-                             QStringLiteral("Watchlists"), QStringLiteral("Local Alerts")};
+                             QStringLiteral("Watchlists"), QStringLiteral("Local Alerts"), QStringLiteral("Market Overview")};
     const QStringList visible = QSettings().value(QStringLiteral("dashboard/visibleTiles"), ids).toStringList();
     for (int i = 0; i < ids.size(); ++i) {
         auto* action = tilesMenu->addAction(labels.at(i));
@@ -185,12 +199,13 @@ void DashboardPanel::buildUi() {
         QSettings settings;
         settings.remove(QStringLiteral("dashboard/dockState/v1"));
         settings.remove(QStringLiteral("dashboard/dockGeometry/v1"));
+        settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
         settings.setValue(QStringLiteral("dashboard/tileOrder"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+                        QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")});
         settings.setValue(QStringLiteral("dashboard/visibleTiles"),
             QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                        QStringLiteral("watchlists"), QStringLiteral("alerts")});
+                        QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")});
         applyTileVisibility();
         saveDockLayout();
     });
@@ -273,6 +288,18 @@ void DashboardPanel::buildUi() {
         QStringLiteral("dashboardAlertTable"));
     body->addWidget(m_alertTable, 1);
 
+    m_overviewTile = makeTile(this, QStringLiteral("MARKET OVERVIEW  /  PERSISTED DATA"),
+                              QStringLiteral("dashboardOverviewTile"), &body);
+    m_overviewSummary = new QLabel(QStringLiteral("No persisted market overview loaded"), m_overviewTile);
+    m_overviewSummary->setObjectName(QStringLiteral("dashboardEyebrow"));
+    body->addWidget(m_overviewSummary);
+    m_overviewTable = makeCompactTable(m_overviewTile,
+        {QStringLiteral("INSTRUMENT"), QStringLiteral("LAST CLOSE"), QStringLiteral("CHANGE"),
+         QStringLiteral("SOURCE"), QStringLiteral("INTERVAL"), QStringLiteral("CANDLE UTC"),
+         QStringLiteral("RETRIEVED UTC"), QStringLiteral("QUALITY")},
+        QStringLiteral("dashboardOverviewTable"));
+    body->addWidget(m_overviewTable, 1);
+
     const auto addDock = [this](const QString& id, const QString& title, QFrame* tile) {
         auto* dock = new QDockWidget(title, m_workspace);
         dock->setObjectName(QStringLiteral("dashboardDock_") + id);
@@ -288,7 +315,7 @@ void DashboardPanel::buildUi() {
             QSettings settings;
             QStringList ids = settings.value(QStringLiteral("dashboard/visibleTiles"),
                 QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                            QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+                            QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")}).toStringList();
             if (visible && !ids.contains(id)) ids.append(id);
             if (!visible) ids.removeAll(id);
             settings.setValue(QStringLiteral("dashboard/visibleTiles"), ids);
@@ -302,9 +329,11 @@ void DashboardPanel::buildUi() {
     auto* chartDock = addDock(QStringLiteral("chart"), QStringLiteral("MARKET CHART"), m_chartTile);
     auto* watchlistDock = addDock(QStringLiteral("watchlists"), QStringLiteral("WATCHLISTS"), m_watchlistTile);
     auto* alertDock = addDock(QStringLiteral("alerts"), QStringLiteral("LOCAL ALERTS"), m_alertTile);
+    auto* overviewDock = addDock(QStringLiteral("overview"), QStringLiteral("MARKET OVERVIEW"), m_overviewTile);
     m_workspace->splitDockWidget(marketDock, chartDock, Qt::Horizontal);
     m_workspace->splitDockWidget(marketDock, watchlistDock, Qt::Vertical);
     m_workspace->splitDockWidget(chartDock, alertDock, Qt::Vertical);
+    m_workspace->splitDockWidget(watchlistDock, overviewDock, Qt::Vertical);
     applyTileVisibility();
 }
 
@@ -315,7 +344,7 @@ void DashboardPanel::setTileVisible(const QString& id, bool visible) {
     QSettings settings;
     QStringList ids = settings.value(QStringLiteral("dashboard/visibleTiles"),
         QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                    QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+                    QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")}).toStringList();
     if (visible && !ids.contains(id)) ids.append(id);
     if (!visible) ids.removeAll(id);
     settings.setValue(QStringLiteral("dashboard/visibleTiles"), ids);
@@ -325,7 +354,7 @@ void DashboardPanel::setTileVisible(const QString& id, bool visible) {
 void DashboardPanel::moveTile(const QString& id, int direction) {
     QStringList order = QSettings().value(QStringLiteral("dashboard/tileOrder"),
         QStringList{QStringLiteral("market"), QStringLiteral("chart"),
-                    QStringLiteral("watchlists"), QStringLiteral("alerts")}).toStringList();
+                    QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")}).toStringList();
     const int index = order.indexOf(id);
     const int target = index + direction;
     if (index < 0 || target < 0 || target >= order.size()) return;
@@ -338,7 +367,7 @@ void DashboardPanel::moveTile(const QString& id, int direction) {
 void DashboardPanel::applyTileVisibility() {
     m_applyingLayout = true;
     const QStringList defaults{QStringLiteral("market"), QStringLiteral("chart"),
-                               QStringLiteral("watchlists"), QStringLiteral("alerts")};
+                               QStringLiteral("watchlists"), QStringLiteral("alerts"), QStringLiteral("overview")};
     const QStringList savedOrder = QSettings().value(QStringLiteral("dashboard/tileOrder"), defaults).toStringList();
     QStringList order;
     for (const auto& id : savedOrder)
@@ -378,14 +407,16 @@ void DashboardPanel::applyTileVisibility() {
 }
 
 void DashboardPanel::saveDockLayout() {
-    if (!m_layoutReady || !m_workspace || m_docks.size() != 4) return;
+    if (!m_layoutReady || !m_workspace || m_docks.size() != 5) return;
     QSettings settings;
+    settings.setValue(QStringLiteral("dashboard/layoutVersion"), 2);
     settings.setValue(QStringLiteral("dashboard/dockState/v1"), m_workspace->saveState(1));
     settings.setValue(QStringLiteral("dashboard/dockGeometry/v1"), m_workspace->saveGeometry());
 }
 
 void DashboardPanel::refresh() {
     refreshMarketTile();
+    refreshOverviewTile();
     refreshWatchlistTile();
     refreshAlertTile();
     refreshChartTile();
@@ -429,6 +460,72 @@ void DashboardPanel::refreshMarketTile() {
         .arg(page->hasMore ? QStringLiteral("  ·  more available") : QString()));
     m_marketTable->resizeRowsToContents();
     refreshTickerBar(page->entries);
+}
+
+
+void DashboardPanel::refreshOverviewTile() {
+    m_overviewTable->setRowCount(0);
+    if (!m_marketCatalog || !m_marketOverview) {
+        m_overviewSummary->setText(QStringLiteral("Market Overview unavailable"));
+        return;
+    }
+
+    QString error;
+    const auto catalog = m_marketCatalog->execute({}, 50, 0, &error);
+    if (!catalog) {
+        m_overviewSummary->setText(QStringLiteral("Local catalog unavailable: %1").arg(error));
+        return;
+    }
+    const auto overview = m_marketOverview->execute(catalog->entries, 20, &error);
+    if (!overview) {
+        m_overviewSummary->setText(QStringLiteral("Overview query unavailable: %1").arg(error));
+        return;
+    }
+
+    m_overviewTable->setRowCount(overview->instruments.size());
+    for (int row = 0; row < overview->instruments.size(); ++row) {
+        const auto& item = overview->instruments.at(row);
+        const auto& entry = item.catalogEntry;
+        const QString close = item.latestClose
+            ? QString::number(*item.latestClose, 'g', 10) : QStringLiteral("—");
+        const QString change = item.percentageChange
+            ? QStringLiteral("%1%2%")
+                .arg(*item.percentageChange >= 0.0 ? QStringLiteral("+") : QString())
+                .arg(QString::number(*item.percentageChange, 'f', 2))
+            : QStringLiteral("—");
+        const QString candleAt = item.candleTimestamp.isValid()
+            ? item.candleTimestamp.toUTC().toString(QStringLiteral("yyyy-MM-dd HH:mm")) + QStringLiteral(" UTC")
+            : QStringLiteral("—");
+        const QString retrievedAt = entry.retrievedAt.isValid()
+            ? entry.retrievedAt.toUTC().toString(QStringLiteral("yyyy-MM-dd HH:mm")) + QStringLiteral(" UTC")
+            : QStringLiteral("—");
+
+        put(m_overviewTable, row, 0, entry.instrumentId);
+        put(m_overviewTable, row, 1, close);
+        put(m_overviewTable, row, 2, change);
+        put(m_overviewTable, row, 3, entry.providerId);
+        put(m_overviewTable, row, 4, entry.interval);
+        put(m_overviewTable, row, 5, entry.currency.isEmpty() ? QStringLiteral("—") : entry.currency);
+        put(m_overviewTable, row, 6, candleAt);
+        put(m_overviewTable, row, 7, retrievedAt);
+        put(m_overviewTable, row, 8, item.status);
+        if (!item.changeUnavailableReason.isEmpty())
+            m_overviewTable->item(row, 2)->setToolTip(item.changeUnavailableReason);
+        if (!item.errorMessage.isEmpty())
+            m_overviewTable->item(row, 8)->setToolTip(item.errorMessage);
+        else
+            m_overviewTable->item(row, 8)->setToolTip(
+                QStringLiteral("Catalog quality: %1%2%3")
+                    .arg(qualityName(entry.qualityStatus),
+                         entry.isPartial ? QStringLiteral(" · partial") : QString(),
+                         entry.sourceUrl.isEmpty() ? QString() : QStringLiteral(" · %1").arg(entry.sourceUrl)));
+    }
+    m_overviewTable->resizeRowsToContents();
+    QString summary = QStringLiteral("%1 of %2 local series · persisted data only · NOT LIVE")
+        .arg(overview->instruments.size()).arg(overview->totalAvailable);
+    if (overview->truncated || catalog->hasMore)
+        summary += QStringLiteral(" · bounded view; additional series may exist");
+    m_overviewSummary->setText(summary);
 }
 
 
