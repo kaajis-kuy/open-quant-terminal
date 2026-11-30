@@ -28,7 +28,7 @@ The chart range is independent of table filters, table sort, and table paginatio
 
 ## Testing policy
 
-Per maintainer decision, implementation work proceeds through Batch 6 before the planned testing phase. Regression tests are being added alongside the implementation, but no local X230 test run or manual test is requested before Batch 6 is complete. Do not record the implementation as verified until the agreed testing phase is performed and evidence is attached.
+Per maintainer decision, implementation work proceeds through Batch 6 before the planned testing phase. Regression tests capture query separation, exact UTC/date boundary values, ascending order, and independent table pagination. No local X230 test run or manual test is requested before Batch 6 is complete. Do not record the implementation as verified until the agreed testing phase is performed and evidence is attached.
 
 ## Remaining work
 
