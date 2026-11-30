@@ -3,6 +3,7 @@
 #include <QtTest>
 
 using namespace oqt;
+using namespace oqt::application;
 
 class MarketOverviewQueryTest final : public QObject {
     Q_OBJECT
