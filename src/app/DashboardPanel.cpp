@@ -336,7 +336,7 @@ void DashboardPanel::refreshAlertTile() {
 
 void DashboardPanel::refreshChartTile() {
     if (m_chartSeries->count() == 0) {
-        if (auto* chart = qobject_cast<ResearchChartWidget*>(m_chartWidget)) chart->clearData();
+        if (m_chartWidget) static_cast<ResearchChartWidget*>(m_chartWidget)->clearData();
         return;
     }
     loadSelectedChart();
@@ -349,7 +349,7 @@ void DashboardPanel::loadSelectedChart() {
     QString error;
     const auto model = m_marketQuery->execute(key.at(0), key.at(1), key.at(2),
                                                &error, 120, 0);
-    auto* chart = qobject_cast<ResearchChartWidget*>(m_chartWidget);
+    auto* chart = static_cast<ResearchChartWidget*>(m_chartWidget);
     if (!chart) return;
     if (!model) {
         chart->clearData();
