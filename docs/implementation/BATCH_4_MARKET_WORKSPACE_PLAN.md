@@ -5,7 +5,8 @@
 - Roadmap mapping: R2 — Shared research UI and market workspace.
 - Planning/audit branch: `planning/batch-4-market-workspace`.
 - Accepted Batch 4A baseline: `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
-- Accepted Batch 4B branch: `feature/batch-4b-catalog-discovery` (PR #27 remains Draft/Open/Unmerged).\n- Active Batch 4C branch: `feature/batch-4c-watchlists-alerts`, stacked on accepted Batch 4B HEAD `ccf3c3f7b7f3954ea67ca5ab62bcbfca8cb79990`.
+- Accepted Batch 4B branch: `feature/batch-4b-catalog-discovery` (PR #27 remains Draft/Open/Unmerged).
+- Active Batch 4C branch: `feature/batch-4c-watchlists-alerts`, stacked on accepted Batch 4B HEAD `ccf3c3f7b7f3954ea67ca5ab62bcbfca8cb79990`.
 - Batch 3 PR #25 remains Draft/Open/Unmerged and must not receive Batch 4 source changes.
 
 ## 1. Roadmap basis
