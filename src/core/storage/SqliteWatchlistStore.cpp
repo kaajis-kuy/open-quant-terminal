@@ -260,13 +260,18 @@ bool SqliteWatchlistStore::insertAlertEvents(const QVector<oqt::data::LocalAlert
     if (!isOpen()) { setError(errorMessage, QStringLiteral("database is not open")); return false; }
     if (!m_database.transaction()) { setError(errorMessage, m_database.lastError().text()); return false; }
     for (const auto& event : events) {
-        if (event.ruleId.trimmed().isEmpty() || !event.candleTimestampUtc.isValid()
+        if (event.ruleId.trimmed().isEmpty() || event.instrumentId.trimmed().isEmpty()
+            || !std::isfinite(event.threshold) || event.threshold <= 0.0
+            || !event.candleTimestampUtc.isValid()
             || !std::isfinite(event.observedClose) || !event.evaluatedAtUtc.isValid()) {
             setError(errorMessage, QStringLiteral("alert event is invalid")); m_database.rollback(); return false;
         }
         QSqlQuery query(m_database);
-        query.prepare(QStringLiteral("INSERT OR IGNORE INTO local_alert_events(rule_id,candle_timestamp_ms,observed_close,evaluated_at) VALUES(?,?,?,?)"));
+        query.prepare(QStringLiteral("INSERT OR IGNORE INTO local_alert_events(rule_id,instrument_id,direction,threshold,candle_timestamp_ms,observed_close,evaluated_at) VALUES(?,?,?,?,?,?,?)"));
         query.addBindValue(event.ruleId);
+        query.addBindValue(event.instrumentId);
+        query.addBindValue(directionText(event.direction));
+        query.addBindValue(event.threshold);
         query.addBindValue(event.candleTimestampUtc.toUTC().toMSecsSinceEpoch());
         query.addBindValue(event.observedClose);
         query.addBindValue(timestampText(event.evaluatedAtUtc));
@@ -282,7 +287,7 @@ QVector<oqt::data::LocalAlertEvent> SqliteWatchlistStore::loadAlertEvents(qsizet
     if (!isOpen()) { setError(errorMessage, QStringLiteral("database is not open")); return result; }
     if (limit <= 0 || limit > 1000) { setError(errorMessage, QStringLiteral("alert event limit must be 1..1000")); return result; }
     QSqlQuery query(m_database);
-    query.prepare(QStringLiteral("SELECT e.rule_id,e.candle_timestamp_ms,e.observed_close,e.evaluated_at,r.instrument_id,r.direction,r.threshold FROM local_alert_events e JOIN local_alert_rules r ON r.id=e.rule_id ORDER BY e.candle_timestamp_ms DESC,e.rule_id LIMIT ?"));
+    query.prepare(QStringLiteral("SELECT rule_id,candle_timestamp_ms,observed_close,evaluated_at,instrument_id,direction,threshold FROM local_alert_events ORDER BY candle_timestamp_ms DESC,rule_id LIMIT ?"));
     query.addBindValue(limit);
     if (!query.exec()) { setError(errorMessage, queryError(query)); return {}; }
     while (query.next()) {
