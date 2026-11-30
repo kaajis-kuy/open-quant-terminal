@@ -4,6 +4,8 @@
 
 #include <QVector>
 
+#include <utility>
+
 namespace oqt::application {
 
 class TechnicalIndicatorRegistry final {
