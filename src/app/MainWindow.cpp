@@ -1211,7 +1211,6 @@ void MainWindow::loadMarketTablePage(qint64 offset) {
     if (!result) {
         m_marketHasLoadedQuery = false;
         if (auto* button = findChild<QPushButton*>(QStringLiteral("marketExportCsvButton"))) button->setEnabled(false);
-        m_marketChart->clearData();
         m_marketSummary->setText(error);
         m_marketTableOffset = 0;
         m_marketTablePrevious->setEnabled(false);
@@ -1276,7 +1275,6 @@ void MainWindow::loadEconomicTablePage(qint64 offset) {
     if (!result) {
         m_economicHasLoadedQuery = false;
         if (auto* button = findChild<QPushButton*>(QStringLiteral("economicExportCsvButton"))) button->setEnabled(false);
-        m_economicChart->clearData();
         m_economicSummary->setText(error);
         m_economicTableOffset = 0;
         m_economicTablePrevious->setEnabled(false);
