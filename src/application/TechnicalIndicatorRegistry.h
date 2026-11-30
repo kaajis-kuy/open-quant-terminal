@@ -18,7 +18,11 @@ public:
             movingAverage(QStringLiteral("hma"), QStringLiteral("Hull Moving Average"), 20, 2),
             movingAverage(QStringLiteral("vwma"), QStringLiteral("Volume Weighted Moving Average"), 20, 1),
             rsiDefinition(),
-            macdDefinition()
+            macdDefinition(),
+            volatilityDefinition(QStringLiteral("true_range"), QStringLiteral("True Range"), 1, 1, IndicatorPaneKind::Volatility),
+            volatilityDefinition(QStringLiteral("atr"), QStringLiteral("Average True Range"), 14, 1, IndicatorPaneKind::Volatility),
+            volatilityDefinition(QStringLiteral("stddev"), QStringLiteral("Rolling Standard Deviation"), 20, 1, IndicatorPaneKind::Volatility),
+            bollingerDefinition()
         };
     }
 
@@ -69,6 +73,54 @@ private:
              IndicatorSeriesStyle::Line},
             {QStringLiteral("histogram"), QStringLiteral("Histogram"), QStringLiteral("price delta"),
              IndicatorSeriesStyle::Histogram}
+        };
+        return definition;
+    }
+
+
+    [[nodiscard]] static IndicatorDefinition volatilityDefinition(
+        QString id, QString name, int defaultPeriod, int minimumPeriod,
+        IndicatorPaneKind pane) {
+        IndicatorDefinition definition;
+        definition.id = std::move(id);
+        definition.name = std::move(name);
+        definition.category = IndicatorCategory::Volatility;
+        definition.defaultPane = pane;
+        definition.scale = pane == IndicatorPaneKind::Price
+            ? IndicatorScaleKind::Price : IndicatorScaleKind::Independent;
+        definition.formulaVersion = definition.id == QStringLiteral("atr")
+            ? QStringLiteral("wilder-tr-1")
+            : definition.id == QStringLiteral("stddev")
+                ? QStringLiteral("population-ddof0-1") : QStringLiteral("ohlc-tr-1");
+        if (definition.id != QStringLiteral("true_range"))
+            definition.parameters.append({QStringLiteral("period"), QStringLiteral("Period"),
+                IndicatorParameterType::Integer, defaultPeriod,
+                double(minimumPeriod), 5000.0, {}});
+        definition.outputs.append({QStringLiteral("value"), definition.name,
+            definition.id == QStringLiteral("true_range") || definition.id == QStringLiteral("atr")
+                ? QStringLiteral("price range") : QStringLiteral("price"),
+            IndicatorSeriesStyle::Line});
+        return definition;
+    }
+
+    [[nodiscard]] static IndicatorDefinition bollingerDefinition() {
+        IndicatorDefinition definition;
+        definition.id = QStringLiteral("bollinger_bands");
+        definition.name = QStringLiteral("Bollinger Bands");
+        definition.category = IndicatorCategory::Volatility;
+        definition.defaultPane = IndicatorPaneKind::Price;
+        definition.scale = IndicatorScaleKind::Price;
+        definition.formulaVersion = QStringLiteral("sma-population-ddof0-1");
+        definition.parameters = {
+            {QStringLiteral("period"), QStringLiteral("Period"),
+             IndicatorParameterType::Integer, 20, 2.0, 5000.0, {}},
+            {QStringLiteral("multiplier"), QStringLiteral("Standard deviation multiplier"),
+             IndicatorParameterType::Number, 2.0, 0.1, 10.0, {}}
+        };
+        definition.outputs = {
+            {QStringLiteral("upper"), QStringLiteral("Upper Band"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("middle"), QStringLiteral("Middle Band"), QStringLiteral("price"), IndicatorSeriesStyle::Line},
+            {QStringLiteral("lower"), QStringLiteral("Lower Band"), QStringLiteral("price"), IndicatorSeriesStyle::Line}
         };
         return definition;
     }

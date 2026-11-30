@@ -38,9 +38,9 @@ private:
     }
 
 private slots:
-    void registryExposesCurrentSevenIndicatorFamily() {
+    void registryExposesCurrentIndicatorFamily() {
         const auto definitions = TechnicalIndicatorRegistry::definitions();
-        QCOMPARE(definitions.size(), 7);
+        QCOMPARE(definitions.size(), 11);
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("sma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("ema")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("wma")));
@@ -48,6 +48,10 @@ private slots:
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("vwma")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("rsi")));
         QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("macd")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("true_range")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("atr")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("stddev")));
+        QVERIFY(TechnicalIndicatorRegistry::find(QStringLiteral("bollinger_bands")));
     }
 
     void wmaUsesLinearWeightsAndWarmup() {
