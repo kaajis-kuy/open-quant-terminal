@@ -3,6 +3,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QFrame>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QSettings>
@@ -42,7 +43,7 @@ private slots:
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardChartTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardWatchlistTile")));
         QVERIFY(panel.findChild<QFrame*>(QStringLiteral("dashboardAlertTile")));
-        const auto* status = panel.findChild<QLabel*>(QStringLiteral("dashboardEyebrow"));
+        const auto* status = panel.findChild<QLabel*>(QStringLiteral("dashboardSourceStatus"));
         QVERIFY(status);
         QVERIFY(panel.findChild<QLabel*>());
         QVERIFY(panel.findChild<QLabel*>(QStringLiteral("dashboardEyebrow"))->text().contains(
