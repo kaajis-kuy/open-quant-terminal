@@ -74,3 +74,16 @@
 - Known limitations stated explicitly; no claim of feature parity without demonstrated workflows.
 - PRs remain unmerged until explicit maintainer approval.
 - One integrated X230 build/CTest/GUI/database/performance verification cycle after Batch 6 or at release-candidate stage.
+
+
+## 21. Batch 4H — Market Technical Indicators & Overlays
+
+- Batch 4H source audit was recorded on `planning/batch-4h-market-indicators-audit` in `docs/implementation/BATCH_4H_MARKET_INDICATORS_AUDIT.md`; maintainer approved the SMA/EMA-only scope on 2026-11-30.
+- Implementation branch: `feature/batch-4h-moving-average-overlays`, stacked on the approved audit branch and Batch 4G implementation baseline.
+- Added pure application-level SMA/EMA calculations over canonical market close values, bounded periods 1..5,000, timestamp-aligned optional outputs, explicit warm-up, non-finite gap reset, and EMA SMA-seed convention.
+- Added configurable SMA/EMA overlays to Market Explorer and ResearchChartWidget; defaults SMA 20 and EMA 50, both disabled until selected. Period changes and enable/disable actions recalculate from the independent chart query.
+- Added known-answer calculation tests, warm-up/missing-value/invalid-period tests, chart overlay lifecycle coverage and UI control regression coverage. Registered `tst_market_moving_averages` in CMake.
+- No trading signals/orders, RSI/MACD/Bollinger/ATR, multi-instrument overlays, providers/live feeds, schema migration or third-party dependencies.
+- Implementation documentation: `docs/implementation/BATCH_4H_MARKET_INDICATORS_IMPLEMENTATION.md`.
+- Current state: implementation and tests authored; no build, CTest or CI has been run. Per maintainer policy, testing remains deferred until after Batch 6. Do not claim verified.
+- No implementation PR opened yet to avoid triggering CI before the agreed verification phase. No PR merged.
