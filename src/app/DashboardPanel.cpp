@@ -293,7 +293,9 @@ void DashboardPanel::refresh() {
     refreshWatchlistTile();
     refreshAlertTile();
     refreshChartTile();
-    m_sourceStatus->setText(QStringLiteral("SOURCE: LOCAL SQLITE  |  NETWORK: NOT USED  |  REFRESH: MANUAL"));
+    m_sourceStatus->setText(QStringLiteral("MARKET: %1  |  WATCHLISTS: %2  |  SOURCE: LOCAL SQLITE  |  NETWORK: NOT USED  |  REFRESH: MANUAL")
+        .arg(m_marketCatalog && m_marketQuery ? QStringLiteral("READY") : QStringLiteral("UNAVAILABLE"))
+        .arg(m_watchlists ? QStringLiteral("READY") : QStringLiteral("UNAVAILABLE")));
 }
 
 void DashboardPanel::refreshMarketTile() {
