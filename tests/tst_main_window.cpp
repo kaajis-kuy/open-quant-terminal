@@ -4,6 +4,8 @@
 #include "application/DataExplorerQueries.h"
 #include "application/RefreshTaskController.h"
 #include "application/MacroCalendarQuery.h"
+#include "application/ProviderCatalog.h"
+#include "application/EconomicProviderCatalog.h"
 
 #include <QLabel>
 #include <QComboBox>
@@ -88,6 +90,8 @@ private slots:
         QCOMPARE(tabs->count(), 3);
         QCOMPARE(tabs->tabText(0), QString("Market Explorer"));
         QCOMPARE(tabs->tabText(1), QString("Economic Data Explorer"));
+        QVERIFY(!window.findChild<QLineEdit*>(QStringLiteral("marketCatalogSearchInput"))->isEnabled());
+        QVERIFY(!window.findChild<QLineEdit*>(QStringLiteral("economicCatalogSearchInput"))->isEnabled());
         QCOMPARE(tabs->tabText(2), QString("Macro Calendar"));
         QVERIFY(window.findChild<QTableWidget*>("macroCalendarTable") != nullptr);
         QVERIFY(window.findChild<QPushButton*>("macroCalendarApplyButton") != nullptr);
@@ -170,6 +174,119 @@ private slots:
                  QStringLiteral("fred"));
         QCOMPARE(window.findChild<QLineEdit*>("economicDatasetInput")->text(),
                  QStringLiteral("fred.gdp"));
+    }
+
+
+    void catalogSearchIsIndependentAndShowsProviderCapabilities() {
+        QStringList marketSearches;
+        QList<qint64> marketOffsets;
+        QStringList economicSearches;
+        QList<qint64> economicOffsets;
+        oqt::application::MarketInstrumentCatalogQuery marketCatalog(
+            [&marketSearches, &marketOffsets](const QString& search, qsizetype pageSize,
+                                              qint64 offset, QString*) {
+                marketSearches.append(search);
+                marketOffsets.append(offset);
+                oqt::data::MarketInstrumentCatalogPage page;
+                page.pageSize = pageSize;
+                page.offset = offset;
+                page.hasMore = offset == 0;
+                oqt::data::MarketInstrumentCatalogEntry entry;
+                entry.providerId = QStringLiteral("test_market");
+                entry.instrumentId = QStringLiteral("equity.test");
+                entry.providerSymbol = QStringLiteral("TEST");
+                entry.interval = QStringLiteral("1d");
+                entry.candleCount = 7;
+                entry.sourceUrl = QStringLiteral("https://example.invalid/market");
+                entry.qualityStatus = oqt::data::DataStatus::Partial;
+                entry.isPartial = true;
+                entry.retrievedAt = QDateTime::fromString(
+                    QStringLiteral("2026-11-29T00:00:00.000Z"), Qt::ISODateWithMs);
+                page.entries.append(entry);
+                return std::optional<oqt::data::MarketInstrumentCatalogPage>(page);
+            });
+        oqt::application::EconomicDatasetCatalogQuery economicCatalog(
+            [&economicSearches, &economicOffsets](const QString& search, qsizetype pageSize,
+                                                  qint64 offset, QString*) {
+                economicSearches.append(search);
+                economicOffsets.append(offset);
+                oqt::data::EconomicDatasetCatalogPage page;
+                page.pageSize = pageSize;
+                page.offset = offset;
+                oqt::data::EconomicDatasetCatalogEntry entry;
+                entry.providerId = QStringLiteral("test_economic");
+                entry.datasetId = QStringLiteral("test.dataset");
+                entry.observationCount = 5;
+                entry.earliestPeriod = QDate(2026, 1, 1);
+                entry.latestPeriod = QDate(2026, 5, 1);
+                entry.sourceUrl = QStringLiteral("https://example.invalid/economic");
+                entry.attributionId = QStringLiteral("fixture-attribution");
+                page.entries.append(entry);
+                return std::optional<oqt::data::EconomicDatasetCatalogPage>(page);
+            });
+
+        oqt::application::ProviderCatalog marketProviders;
+        oqt::application::ProviderDescriptor marketDescriptor;
+        marketDescriptor.providerId = QStringLiteral("test_market");
+        marketDescriptor.displayName = QStringLiteral("Test Market");
+        marketDescriptor.attribution = QStringLiteral("Market attribution");
+        marketDescriptor.termsUrl = QStringLiteral("https://example.invalid/terms");
+        marketDescriptor.capabilities.operations = {QStringLiteral("historical_ohlcv")};
+        marketDescriptor.capabilities.assetClasses = {QStringLiteral("equity")};
+        marketDescriptor.capabilities.intervals = {QStringLiteral("1d")};
+        QVERIFY(marketProviders.registerProvider(marketDescriptor));
+
+        oqt::application::EconomicProviderCatalog economicProviders;
+        oqt::application::EconomicProviderDescriptor economicDescriptor;
+        economicDescriptor.providerId = QStringLiteral("test_economic");
+        economicDescriptor.displayName = QStringLiteral("Test Economic");
+        economicDescriptor.attribution = QStringLiteral("Economic attribution");
+        economicDescriptor.termsUrl = QStringLiteral("https://example.invalid/economic-terms");
+        economicDescriptor.authentication = oqt::application::EconomicProviderAuthentication::ApiKey;
+        economicDescriptor.availability = oqt::application::EconomicProviderAvailability::RequiresConfiguration;
+        economicDescriptor.capabilities.operations = {QStringLiteral("observations")};
+        economicDescriptor.capabilities.frequencies = {QStringLiteral("monthly")};
+        economicDescriptor.capabilities.supportsDatasetDiscovery = false;
+        QVERIFY(economicProviders.registerProvider(economicDescriptor));
+
+        MainWindow window(nullptr, nullptr, &marketCatalog, &economicCatalog);
+        window.setProviderCatalogs(&marketProviders, &economicProviders);
+        auto* marketSearch = window.findChild<QLineEdit*>(QStringLiteral("marketCatalogSearchInput"));
+        auto* economicSearch = window.findChild<QLineEdit*>(QStringLiteral("economicCatalogSearchInput"));
+        auto* marketSearchButton = window.findChild<QPushButton*>(QStringLiteral("marketCatalogSearchButton"));
+        auto* economicSearchButton = window.findChild<QPushButton*>(QStringLiteral("economicCatalogSearchButton"));
+        auto* marketNext = window.findChild<QPushButton*>(QStringLiteral("marketCatalogNextButton"));
+        auto* marketDetails = window.findChild<QLabel*>(QStringLiteral("marketCatalogDetails"));
+        auto* economicDetails = window.findChild<QLabel*>(QStringLiteral("economicCatalogDetails"));
+        QVERIFY(marketSearch && economicSearch && marketSearchButton && economicSearchButton);
+        QVERIFY(marketNext && marketDetails && economicDetails);
+        QCOMPARE(marketSearches.last(), QString());
+        QCOMPARE(economicSearches.last(), QString());
+
+        marketNext->click();
+        QCOMPARE(marketOffsets.last(), qint64(500));
+        marketSearch->setText(QStringLiteral("  MSFT  "));
+        marketSearchButton->click();
+        QCOMPARE(marketSearches.last(), QStringLiteral("MSFT"));
+        QCOMPARE(marketOffsets.last(), qint64(0));
+        QCOMPARE(economicSearches.last(), QString());
+        QCOMPARE(economicOffsets.last(), qint64(0));
+
+        economicSearch->setText(QStringLiteral("GDP"));
+        economicSearchButton->click();
+        QCOMPARE(economicSearches.last(), QStringLiteral("GDP"));
+        QCOMPARE(marketSearches.last(), QStringLiteral("MSFT"));
+
+        auto* marketSelector = window.findChild<QComboBox*>(QStringLiteral("marketCatalogSelector"));
+        auto* economicSelector = window.findChild<QComboBox*>(QStringLiteral("economicCatalogSelector"));
+        QVERIFY(QMetaObject::invokeMethod(marketSelector, "activated",
+                                          Qt::DirectConnection, Q_ARG(int, 1)));
+        QVERIFY(QMetaObject::invokeMethod(economicSelector, "activated",
+                                          Qt::DirectConnection, Q_ARG(int, 1)));
+        QVERIFY(marketDetails->text().contains(QStringLiteral("Market attribution")));
+        QVERIFY(marketDetails->text().contains(QStringLiteral("Partial: Yes")));
+        QVERIFY(economicDetails->text().contains(QStringLiteral("Requires configuration")));
+        QVERIFY(economicDetails->text().contains(QStringLiteral("Remote dataset discovery: Not supported")));
     }
 
     void catalogPaginationControlsNavigateAndDisableAtBoundaries() {
