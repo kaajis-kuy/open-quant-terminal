@@ -31,6 +31,7 @@ public:
         m_bars = bars;
         m_observations.clear();
         m_overlays.clear();
+        m_indicatorPanes.clear();
         update();
     }
 
@@ -64,11 +65,36 @@ public:
         return true;
     }
 
+    [[nodiscard]] bool setIndicatorPanes(
+        const QVector<oqt::application::ChartPane>& panes) {
+        QVector<QDateTime> timeAxis;
+        timeAxis.reserve(m_bars.size());
+        for (const auto& bar : m_bars) timeAxis.append(bar.timestamp);
+        for (const auto& pane : panes) {
+            if (pane.kind == oqt::application::IndicatorPaneKind::Price ||
+                pane.kind == oqt::application::IndicatorPaneKind::Volume)
+                return false;
+            for (const auto& series : pane.series) {
+                if (!oqt::application::TechnicalIndicatorContracts::validateOutputSeries(
+                        series, timeAxis).isEmpty())
+                    return false;
+            }
+        }
+        m_indicatorPanes = panes;
+        update();
+        return true;
+    }
+
+    [[nodiscard]] qsizetype indicatorPaneCount() const noexcept {
+        return m_indicatorPanes.size();
+    }
+
     void setEconomicObservations(const QVector<oqt::data::CanonicalObservation>& observations) {
         m_mode = Mode::Economic;
         m_observations = observations;
         m_bars.clear();
         m_overlays.clear();
+        m_indicatorPanes.clear();
         update();
     }
 
@@ -76,6 +102,7 @@ public:
         m_bars.clear();
         m_observations.clear();
         m_overlays.clear();
+        m_indicatorPanes.clear();
         update();
     }
 
@@ -120,6 +147,7 @@ private:
     QVector<oqt::data::CanonicalMarketBar> m_bars;
     QVector<oqt::data::CanonicalObservation> m_observations;
     QVector<oqt::application::IndicatorOutputSeries> m_overlays;
+    QVector<oqt::application::ChartPane> m_indicatorPanes;
 
     void drawGrid(QPainter& painter, const QRectF& area) const {
         painter.setPen(QPen(palette().mid().color(), 1, Qt::DotLine));
@@ -135,13 +163,24 @@ private:
             painter.drawText(area, Qt::AlignCenter, QStringLiteral("No market data loaded"));
             return;
         }
+
+        const qreal volumeHeight = area.height() * 0.14;
+        const qreal oscillatorHeight = m_indicatorPanes.isEmpty() ? 0.0
+            : qMin(area.height() * 0.22, area.height() * 0.38 / m_indicatorPanes.size());
+        const qreal priceHeight = qMax(area.height() * 0.42,
+            area.height() - volumeHeight - oscillatorHeight * m_indicatorPanes.size());
+        const QRectF priceArea(area.left(), area.top(), area.width(), priceHeight);
+        const qreal oscillatorTop = priceArea.bottom();
+        const qreal volumeTop = area.bottom() - volumeHeight;
+
         double minPrice = std::numeric_limits<double>::max();
         double maxPrice = std::numeric_limits<double>::lowest();
         double maxVolume = 0.0;
         for (const auto& bar : m_bars) {
-            minPrice = qMin(minPrice, bar.low);
-            maxPrice = qMax(maxPrice, bar.high);
-            if (bar.volume) maxVolume = qMax(maxVolume, *bar.volume);
+            if (std::isfinite(bar.low)) minPrice = qMin(minPrice, bar.low);
+            if (std::isfinite(bar.high)) maxPrice = qMax(maxPrice, bar.high);
+            if (bar.volume && std::isfinite(*bar.volume) && *bar.volume > 0.0)
+                maxVolume = qMax(maxVolume, *bar.volume);
         }
         for (const auto& overlay : m_overlays) {
             for (const auto& point : overlay.points) {
@@ -151,33 +190,32 @@ private:
                 }
             }
         }
+        if (!std::isfinite(minPrice) || !std::isfinite(maxPrice)) {
+            painter.setPen(palette().mid().color());
+            painter.drawText(priceArea, Qt::AlignCenter, QStringLiteral("No finite market prices"));
+            return;
+        }
         if (qFuzzyCompare(minPrice, maxPrice)) { minPrice -= 1.0; maxPrice += 1.0; }
-        const qreal volumeTop = area.top() + area.height() * 0.72;
-        const QRectF priceArea(area.left(), area.top(), area.width(), volumeTop - area.top());
         drawGrid(painter, priceArea);
         const qreal step = priceArea.width() / qMax<qsizetype>(1, m_bars.size());
         const qreal candleWidth = qMax<qreal>(1.0, qMin<qreal>(12.0, step * 0.65));
-        const auto y = [&](double value) {
+        const auto priceY = [&](double value) {
             return priceArea.bottom() - (value - minPrice) / (maxPrice - minPrice) * priceArea.height();
         };
         for (qsizetype i = 0; i < m_bars.size(); ++i) {
             const auto& bar = m_bars.at(i);
+            if (!std::isfinite(bar.open) || !std::isfinite(bar.close) ||
+                !std::isfinite(bar.high) || !std::isfinite(bar.low)) continue;
             const qreal x = priceArea.left() + (i + 0.5) * step;
             const QColor candle = bar.close >= bar.open ? QColor(30, 160, 105) : QColor(210, 75, 75);
             painter.setPen(QPen(candle, 1.2));
-            painter.drawLine(QPointF(x, y(bar.high)), QPointF(x, y(bar.low)));
-            const qreal bodyTop = qMin(y(bar.open), y(bar.close));
-            const qreal bodyHeight = qMax<qreal>(1.0, qAbs(y(bar.open) - y(bar.close)));
+            painter.drawLine(QPointF(x, priceY(bar.high)), QPointF(x, priceY(bar.low)));
+            const qreal bodyTop = qMin(priceY(bar.open), priceY(bar.close));
+            const qreal bodyHeight = qMax<qreal>(1.0, qAbs(priceY(bar.open) - priceY(bar.close)));
             painter.fillRect(QRectF(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight), candle);
-            if (bar.volume && maxVolume > 0.0) {
-                const qreal h = (*bar.volume / maxVolume) * (area.bottom() - volumeTop - 3);
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(candle);
-                painter.drawRect(QRectF(x - candleWidth / 2, area.bottom() - h,
-                                         candleWidth, h));
-            }
         }
-        const QList<QColor> overlayColors = {QColor(245, 190, 55), QColor(80, 170, 235)};
+        const QList<QColor> overlayColors = {QColor(245, 190, 55), QColor(80, 170, 235),
+                                             QColor(170, 120, 220), QColor(50, 190, 170)};
         for (qsizetype overlayIndex = 0; overlayIndex < m_overlays.size(); ++overlayIndex) {
             const auto& overlay = m_overlays.at(overlayIndex);
             painter.setPen(QPen(overlayColors.at(static_cast<int>(overlayIndex % overlayColors.size())), 2.0));
@@ -190,11 +228,11 @@ private:
                     continue;
                 }
                 const qreal x = priceArea.left() + (i + 0.5) * step;
-                line << QPointF(x, y(*point.value));
+                line << QPointF(x, priceY(*point.value));
             }
             if (line.size() > 1) painter.drawPolyline(line);
-            painter.drawText(QRectF(priceArea.left() + 8, priceArea.top() + 4 + overlayIndex * 17,
-                                    140, 16), Qt::AlignLeft,
+            painter.drawText(QRectF(priceArea.left() + 8, priceArea.top() + 4 + overlayIndex * 16,
+                                    210, 15), Qt::AlignLeft,
                              overlay.label.isEmpty() ? overlay.outputId : overlay.label);
         }
         painter.setPen(palette().text().color());
@@ -202,8 +240,89 @@ private:
                          QString::number(maxPrice, 'g', 6));
         painter.drawText(QRectF(4, priceArea.bottom() - 16, 46, 16), Qt::AlignRight,
                          QString::number(minPrice, 'g', 6));
-        painter.drawText(QRectF(area.left(), volumeTop, area.width(), 18),
+
+        for (qsizetype paneIndex = 0; paneIndex < m_indicatorPanes.size(); ++paneIndex) {
+            const auto& pane = m_indicatorPanes.at(paneIndex);
+            const QRectF paneArea(area.left(), oscillatorTop + paneIndex * oscillatorHeight,
+                                  area.width(), oscillatorHeight);
+            painter.setPen(palette().text().color());
+            painter.drawText(QRectF(paneArea.left(), paneArea.top(), paneArea.width(), 15),
+                             Qt::AlignLeft, pane.title);
+            const QRectF plotArea = paneArea.adjusted(0, 16, 0, -2);
+            if (plotArea.height() <= 1.0) continue;
+            drawGrid(painter, plotArea);
+            double paneMin = std::numeric_limits<double>::max();
+            double paneMax = std::numeric_limits<double>::lowest();
+            for (const auto& output : pane.series) {
+                for (const auto& point : output.points) {
+                    if (point.value && std::isfinite(*point.value)) {
+                        paneMin = qMin(paneMin, *point.value);
+                        paneMax = qMax(paneMax, *point.value);
+                    }
+                }
+            }
+            if (pane.scale == oqt::application::IndicatorScaleKind::FixedRange) {
+                paneMin = 0.0;
+                paneMax = 100.0;
+            } else {
+                paneMin = qMin(paneMin, 0.0);
+                paneMax = qMax(paneMax, 0.0);
+            }
+            if (!std::isfinite(paneMin) || !std::isfinite(paneMax)) continue;
+            if (qFuzzyCompare(paneMin, paneMax)) { paneMin -= 1.0; paneMax += 1.0; }
+            const auto paneY = [&](double value) {
+                return plotArea.bottom() - (value - paneMin) / (paneMax - paneMin) * plotArea.height();
+            };
+            const qreal baseline = paneY(0.0);
+            for (qsizetype seriesIndex = 0; seriesIndex < pane.series.size(); ++seriesIndex) {
+                const auto& output = pane.series.at(seriesIndex);
+                const QColor color = overlayColors.at(static_cast<int>(seriesIndex % overlayColors.size()));
+                painter.setPen(QPen(color, 1.7));
+                QPolygonF line;
+                for (qsizetype i = 0; i < output.points.size() && i < m_bars.size(); ++i) {
+                    const auto& point = output.points.at(i);
+                    const qreal x = plotArea.left() + (i + 0.5) * step;
+                    if (!point.value || !std::isfinite(*point.value)) {
+                        if (line.size() > 1) painter.drawPolyline(line);
+                        line.clear();
+                        continue;
+                    }
+                    if (output.style == oqt::application::IndicatorSeriesStyle::Histogram) {
+                        const qreal y = paneY(*point.value);
+                        painter.fillRect(QRectF(x - candleWidth / 2, qMin(y, baseline),
+                                                candleWidth, qMax<qreal>(1.0, qAbs(baseline - y))), color);
+                    } else {
+                        line << QPointF(x, paneY(*point.value));
+                    }
+                }
+                if (line.size() > 1) painter.drawPolyline(line);
+                if (output.style != oqt::application::IndicatorSeriesStyle::Histogram) {
+                    painter.drawText(QRectF(plotArea.left() + 8, plotArea.top() + 2 + seriesIndex * 14,
+                                            180, 13), Qt::AlignLeft,
+                                     output.label.isEmpty() ? output.outputId : output.label);
+                }
+            }
+            painter.setPen(palette().text().color());
+            painter.drawText(QRectF(4, plotArea.top(), 46, 14), Qt::AlignRight,
+                             QString::number(paneMax, 'g', 5));
+            painter.drawText(QRectF(4, plotArea.bottom() - 14, 46, 14), Qt::AlignRight,
+                             QString::number(paneMin, 'g', 5));
+        }
+
+        painter.setPen(palette().text().color());
+        painter.drawText(QRectF(area.left(), volumeTop, area.width(), 14),
                          Qt::AlignLeft, QStringLiteral("Volume"));
+        if (maxVolume > 0.0) {
+            for (qsizetype i = 0; i < m_bars.size(); ++i) {
+                const auto& bar = m_bars.at(i);
+                if (!bar.volume || !std::isfinite(*bar.volume) || *bar.volume <= 0.0) continue;
+                const qreal x = area.left() + (i + 0.5) * step;
+                const qreal h = (*bar.volume / maxVolume) * qMax<qreal>(1.0, volumeHeight - 16.0);
+                const QColor candle = bar.close >= bar.open ? QColor(30, 160, 105) : QColor(210, 75, 75);
+                painter.fillRect(QRectF(x - candleWidth / 2, area.bottom() - h,
+                                         candleWidth, h), candle);
+            }
+        }
     }
 
     void paintEconomic(QPainter& painter, const QRectF& area) const {
