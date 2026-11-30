@@ -143,3 +143,12 @@ Add local, persisted watchlists and deterministic local price alerts to the exis
 - Root cause: the workspace inserted the evaluated events idempotently but never incremented the caller-provided `matchedEvents` output counter.
 - Corrected by adding `events.size()` to `matchedEvents` after successful persistence. The count represents crossings evaluated, so repeated explicit evaluations report the same match count while event storage remains idempotent.
 - Fix commit: `463bb63a2fc8631e6d85eda9ddf13000fecddd74`. Push CI run `46359298378` is currently in progress; acceptance remains blocked until full PR CI passes.
+
+
+## 11. Final CI verification and maintainer acceptance (2026-11-30)
+
+- Exact branch HEAD `c75ff1244fa828834964ab5778de92a106dc77c8` passed GitHub Actions Push run [#46359342988](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46359342988) and PR run [#46359349759](https://github.com/kaajis-kuy/open-quant-terminal/actions/runs/46359349759).
+- Linux / Qt 6.8.3 Configure and Build succeeded; CTest 37/37 passed, 0 failed.
+- The regression fix in `463bb63a2fc8631e6d85eda9ddf13000fecddd74` increments the evaluated crossing count after successful event persistence while preserving idempotent stored history.
+- Maintainer explicitly accepted Batch 4C on 2026-11-30. PR #28 remains Draft/Open/Unmerged; acceptance does not authorize merging.
+- Next roadmap slice: Batch 4D Dashboard Layout & Market Overview. Source audit is tracked in PR #29; implementation remains blocked pending approval of that audit.
