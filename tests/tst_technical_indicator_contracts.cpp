@@ -130,10 +130,10 @@ private slots:
 
     void chartModelStartsWithDistinctPriceAndVolumePanes() {
         ChartModel model;
-        QCOMPARE(model.pricePane.kind, IndicatorPaneKind::Price);
-        QCOMPARE(model.pricePane.scale, IndicatorScaleKind::Price);
-        QCOMPARE(model.volumePane.kind, IndicatorPaneKind::Volume);
-        QCOMPARE(model.volumePane.scale, IndicatorScaleKind::Volume);
+        QVERIFY(model.pricePane.kind == IndicatorPaneKind::Price);
+        QVERIFY(model.pricePane.scale == IndicatorScaleKind::Price);
+        QVERIFY(model.volumePane.kind == IndicatorPaneKind::Volume);
+        QVERIFY(model.volumePane.scale == IndicatorScaleKind::Volume);
         QVERIFY(model.indicatorPanes.isEmpty());
     }
 };
