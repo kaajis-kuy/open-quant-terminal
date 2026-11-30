@@ -160,3 +160,11 @@ The maintainer approved the proposed 4B implementation boundary on 2026-11-30. I
 - PR CI run #46299763395 checked out merge commit `1c3057f`, containing fix commit `f77d099d63328f2516b2bcf9c6e3efad70c24654` merged into accepted Batch 4A baseline `bca4ca1334ba287972dd3322a21b9c8bd7aef127`.
 - Configure: SUCCESS. Build: SUCCESS. Run tests: SUCCESS — 34/34 passed, 0 failed (CTest total 11.92 seconds).
 - This supersedes the earlier in-progress/initial verification notes above for the corrected test commit. Batch 4B is ready for explicit maintainer acceptance; PR #27 remains Draft/Open/Unmerged. No merge performed. Batch 4C remains blocked until acceptance.
+
+
+## 12. Maintainer acceptance (2026-11-30)
+
+- Batch 4B explicitly accepted by maintainer after final PR CI verification.
+- Latest documentation HEAD `ccf3c3f7b7f3954ea67ca5ab62bcbfca8cb79990` passed PR workflow #46340186205: Configure, Build and Run tests all SUCCESS; CTest 34/34 passed, 0 failed.
+- PR #27 remains Draft/Open/Unmerged. No merge performed.
+- Batch 4C is authorized to begin on the separate branch `feature/batch-4c-watchlists-alerts`, created from accepted Batch 4B HEAD. Its scope is Watchlists and Local Alerts; 4C starts with a separate source audit and design.
