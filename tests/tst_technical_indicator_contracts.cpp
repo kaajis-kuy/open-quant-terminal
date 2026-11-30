@@ -1,6 +1,7 @@
 #include "application/TechnicalIndicatorContracts.h"
 
 #include <QtTest>
+#include <QTimeZone>
 #include <limits>
 
 using namespace oqt::application;
