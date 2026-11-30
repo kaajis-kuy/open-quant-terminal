@@ -111,6 +111,41 @@ private slots:
         QVERIFY(!widget.setPricePaneSeries({output}));
         QCOMPARE(widget.overlayCount(), qsizetype(1));
     }
+    void oscillatorPanesValidateAlignmentAndStoreIndependentSeries() {
+        oqt::app::ResearchChartWidget widget;
+        oqt::data::CanonicalMarketBar first;
+        first.timestamp = QDateTime::fromSecsSinceEpoch(100, QTimeZone::UTC);
+        first.open = 10.0; first.high = 12.0; first.low = 9.0; first.close = 11.0;
+        auto second = first;
+        second.timestamp = QDateTime::fromSecsSinceEpoch(200, QTimeZone::UTC);
+        widget.setMarketBars({first, second});
+
+        oqt::application::ChartPane pane;
+        pane.id = QStringLiteral("rsi-instance");
+        pane.title = QStringLiteral("RSI 14");
+        pane.kind = oqt::application::IndicatorPaneKind::Oscillator;
+        pane.scale = oqt::application::IndicatorScaleKind::FixedRange;
+        oqt::application::IndicatorOutputSeries output;
+        output.outputId = QStringLiteral("rsi");
+        output.label = QStringLiteral("RSI");
+        output.points = {{first.timestamp, 45.0}, {second.timestamp, 60.0}};
+        pane.series.append(output);
+        QVERIFY(widget.setIndicatorPanes({pane}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+
+        pane.series[0].points[1].timestamp = first.timestamp;
+        QVERIFY(!widget.setIndicatorPanes({pane}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+
+        oqt::application::ChartPane invalidPane;
+        invalidPane.kind = oqt::application::IndicatorPaneKind::Price;
+        QVERIFY(!widget.setIndicatorPanes({invalidPane}));
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(1));
+
+        widget.clearData();
+        QCOMPARE(widget.indicatorPaneCount(), qsizetype(0));
+    }
+
     void switchingChartModesReplacesPreviousData() {
         oqt::app::ResearchChartWidget widget;
         oqt::data::CanonicalMarketBar bar;
